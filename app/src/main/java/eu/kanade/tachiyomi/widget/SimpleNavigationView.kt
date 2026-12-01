@@ -38,7 +38,7 @@ open class SimpleNavigationView @JvmOverloads constructor(
     /**
      * Recycler view containing all the items.
      */
-    val recycler = androidx.recyclerview.widget.RecyclerView(context)
+    val recycler = androidx.recyclerview.widget.RecyclerView(context).useDecayFling()
 
     init {
         // Custom attributes

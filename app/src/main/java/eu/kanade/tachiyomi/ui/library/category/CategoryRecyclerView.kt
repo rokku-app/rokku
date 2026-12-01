@@ -11,6 +11,7 @@ import com.mikepenz.fastadapter.adapters.ItemAdapter
 import com.mikepenz.fastadapter.listeners.OnBindViewHolderListenerImpl
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.util.system.dpToPx
+import eu.kanade.tachiyomi.widget.useDecayFling
 
 class CategoryRecyclerView @JvmOverloads constructor(
     context: Context,
@@ -29,6 +30,7 @@ class CategoryRecyclerView @JvmOverloads constructor(
         layoutManager = manager
         adapter = fastAdapter
         itemAnimator = null
+        useDecayFling()
     }
 
     fun setCategories(items: List<Category>, itemsMap: Map<Int, Int>) {

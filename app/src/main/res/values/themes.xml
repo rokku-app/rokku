@@ -7,6 +7,7 @@
     <style name="Theme"/>
 
     <style name="Theme.Base" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="viewInflaterClass">eu.kanade.tachiyomi.widget.AppViewInflater</item>
         <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
         <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
