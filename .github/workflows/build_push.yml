@@ -66,7 +66,7 @@ jobs:
           distro: temurin
 
       - name: Setup CHANGELOG parser
-        uses: taiki-e/install-action@84075172c2a42ad0ede1d1c0aae070db7f78e140 # parse-changelog
+        uses: taiki-e/install-action@fa19090b846c988af9d744489a494a4c290e39ee # parse-changelog
 
       - name: Copy CI gradle.properties
         run: |
@@ -239,7 +239,7 @@ jobs:
 
       - name: Create Release
         if: startsWith(env.VERSION_TAG, 'v')
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ env.VERSION_TAG }}
           name: Rokku ${{ env.VERSION_TAG }}
@@ -302,7 +302,7 @@ jobs:
 
       - name: Create Nightly
         if: startsWith(env.VERSION_TAG, 'r')
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           token: ${{ secrets.NIGHTLY_PAT }}
           repository: rokku-app/rokku-nightly
