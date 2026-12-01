@@ -14,6 +14,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed Suggestions always being empty for entries from sources with "hentai" or "adult" in their name, such as NHentai
 - Fixed a crash when a MangaBaka entry with no saved status was synced after reading a chapter, which now picks up the status already on MangaBaka
 - Fixed the library freezing (and sometimes showing an app-not-responding dialog) when dragging the fast scroller or opening a large library grouped by tags
+- Fixed the long strip reader briefly freezing while scrolling on some 120 Hz devices, and made scrolling smoother in other lists
 
 ## [1.8.1]
 
