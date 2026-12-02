@@ -29,6 +29,7 @@ import eu.kanade.tachiyomi.util.view.expand
 import eu.kanade.tachiyomi.util.view.setPositiveButton
 import eu.kanade.tachiyomi.util.view.setTitle
 import eu.kanade.tachiyomi.widget.E2EBottomSheetDialog
+import eu.kanade.tachiyomi.widget.useDecayFling
 import uy.kohesive.injekt.injectLazy
 import yokai.i18n.MR
 import yokai.util.lang.getString
@@ -162,7 +163,7 @@ class ExpandedFilterSheet(
     }
 
     private fun openReorderSheet() {
-        val recycler = RecyclerView(context)
+        val recycler = RecyclerView(context).useDecayFling()
         val filterOrder = preferences.filterOrder().get().toMutableList()
         FilterBottomSheet.Filters.entries.forEach {
             if (it.value !in filterOrder) {

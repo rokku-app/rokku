@@ -78,6 +78,7 @@ import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import eu.kanade.tachiyomi.widget.AutofitRecyclerView
 import eu.kanade.tachiyomi.widget.EmptyView
 import eu.kanade.tachiyomi.widget.LinearLayoutManagerAccurateOffset
+import eu.kanade.tachiyomi.widget.useDecayFling
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -284,7 +285,7 @@ open class BrowseSourceController(bundle: Bundle) :
         }
 
         val recycler = if (presenter.preferences.browseAsList().get()) {
-            RecyclerView(view.context).apply {
+            RecyclerView(view.context).useDecayFling().apply {
                 id = R.id.recycler
                 layoutManager = LinearLayoutManagerAccurateOffset(context)
                 layoutParams =

@@ -53,6 +53,7 @@ class AutofitRecyclerView @JvmOverloads constructor(context: Context, attrs: Att
 
     init {
         layoutManager = manager
+        useDecayFling()
     }
 
     var managerSpanCount: Int
