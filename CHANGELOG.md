@@ -18,6 +18,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed the app freezing (app-not-responding) after many failed attempts to open online chapters, because every failed attempt kept a background thread busy forever
 - Fixed a crash on some older Android versions when leaving a manga's page after selecting text in its expanded description
 
+### Other
+- Reduced Crashlytics noise by no longer reporting more source-side prompts and failures (log in or solve a captcha in the WebView, rate limits, incomplete chapter lists, missing CSRF tokens), Cronet network errors, corrupted cover responses, or an old WebView rejecting user agent metadata as non-fatal errors
+
 ## [1.8.1]
 
 > **Backup before updating is recommended if you are coming from 1.7.1 or older.** Since 1.8.0 the database schema is different. The change can't be undone, so older versions can't open the updated database. Create a backup in Settings > Data and storage before updating.
