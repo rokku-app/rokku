@@ -10,6 +10,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Additions
+- Added Discord Rich Presence (off by default, Settings > Connections > Discord): after logging in with Discord, your profile shows the manga you are reading ([@Hiirbaf](https://github.com/Hiirbaf))
+
 ### Fixes
 - Fixed Suggestions always being empty for entries from sources with "hentai" or "adult" in their name, such as NHentai
 - Fixed a crash when a MangaBaka entry with no saved status was synced after reading a chapter, which now picks up the status already on MangaBaka

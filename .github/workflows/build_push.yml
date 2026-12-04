@@ -55,6 +55,22 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The Discord Social SDK can't be redistributed, so it lives in a private repository.
+      - name: Clone Discord Social SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: rokku-app/discord-sdk
+          ssh-key: ${{ secrets.DISCORD_SDK_DEPLOY_KEY }}
+          persist-credentials: false
+          path: discord-sdk
+
+      - name: Install Discord Social SDK
+        run: |
+          (cd discord-sdk && sha256sum -c discord_partner_sdk.aar.sha256)
+          mkdir -p app/libs
+          mv discord-sdk/discord_partner_sdk.aar app/libs/
+          rm -rf discord-sdk
+
       - name: Setup Android SDK
         run: |
           ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "build-tools;35.0.0"
