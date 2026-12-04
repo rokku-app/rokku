@@ -10,11 +10,16 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Additions
+- Added Discord Rich Presence (off by default, Settings > Connections > Discord): after logging in with Discord, your profile shows the manga you are reading ([@Hiirbaf](https://github.com/Hiirbaf))
+
 ### Fixes
 - Fixed Suggestions always being empty for entries from sources with "hentai" or "adult" in their name, such as NHentai
 - Fixed a crash when a MangaBaka entry with no saved status was synced after reading a chapter, which now picks up the status already on MangaBaka
 - Fixed the library freezing (and sometimes showing an app-not-responding dialog) when dragging the fast scroller or opening a large library grouped by tags
 - Fixed the long strip reader briefly freezing while scrolling on some 120 Hz devices, and made scrolling smoother in other lists
+- Fixed the app freezing (app-not-responding) after many failed attempts to open online chapters, because every failed attempt kept a background thread busy forever
+- Fixed a crash on some older Android versions when leaving a manga's page after selecting text in its expanded description
 
 ## [1.8.1]
 

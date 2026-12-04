@@ -138,7 +138,8 @@ fun WebView.setUserAgent(userAgent: String) {
                 .build(),
         )
     } catch (e: Exception) {
-        Logger.e(e) { "Failed to set user agent metadata" }
+        // Best-effort: some older WebView builds reject parts of the metadata API (e.g. form factors).
+        Logger.w(e) { "Failed to set user agent metadata" }
     }
 }
 

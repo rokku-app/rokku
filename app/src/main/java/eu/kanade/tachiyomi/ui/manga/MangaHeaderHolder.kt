@@ -10,6 +10,8 @@ import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.text.Selection
+import android.text.Spannable
 import android.text.method.LinkMovementMethod
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -298,7 +300,7 @@ class MangaHeaderHolder(
                 transition,
             )
         }
-        binding.mangaSummary.setTextIsSelectable(false)
+        disableDescSelection()
         binding.mangaSummary.isClickable = true
         binding.mangaSummary.maxLines = 3
         setDescription()
@@ -653,8 +655,16 @@ class MangaHeaderHolder(
 
     fun clearDescFocus() {
         binding ?: return
-        binding.mangaSummary.setTextIsSelectable(false)
+        disableDescSelection()
         binding.mangaSummary.clearFocus()
+    }
+
+    // A selection left in the text survives the switch to a non-spannable buffer, and the
+    // framework's Editor then crashes casting it back to Spannable on the next window focus change.
+    private fun disableDescSelection() {
+        val summary = binding?.mangaSummary ?: return
+        (summary.text as? Spannable)?.let(Selection::removeSelection)
+        summary.setTextIsSelectable(false)
     }
 
     private fun MaterialButton.checked(checked: Boolean) {

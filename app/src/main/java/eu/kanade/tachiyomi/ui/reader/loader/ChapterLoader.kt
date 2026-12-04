@@ -41,6 +41,9 @@ class ChapterLoader(
             Logger.d { "Loading pages for ${chapter.chapter.name}" }
             try {
                 val loader = getPageLoader(chapter)
+                // A reload (retry, or preload switching to the downloaded copy) replaces the loader;
+                // an unrecycled HttpPageLoader keeps one IO thread parked forever.
+                chapter.pageLoader?.recycle()
                 chapter.pageLoader = loader
 
                 val pages = loader.getPages()
@@ -58,6 +61,9 @@ class ChapterLoader(
 
                 chapter.state = ReaderChapter.State.Loaded(pages)
             } catch (e: Throwable) {
+                // A failed chapter may never be ref'd, so nothing else would recycle its loader.
+                chapter.pageLoader?.recycle()
+                chapter.pageLoader = null
                 chapter.state = ReaderChapter.State.Error(e)
                 throw e
             }
