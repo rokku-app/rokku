@@ -52,6 +52,11 @@ val buildTime: String by lazy {
 
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 
+// The Discord Social SDK license forbids redistribution, so the AAR is not in the repository.
+// CI copies it in from a private repository; builds without it get a no-op implementation.
+val discordSdk = file("libs/discord_partner_sdk.aar")
+val hasDiscordSdk = discordSdk.exists()
+
 android {
     defaultConfig {
         applicationId = "app.rokku"
@@ -67,6 +72,7 @@ android {
         buildConfigField("Boolean", "INCLUDE_UPDATER", "false")
         buildConfigField("Boolean", "BETA", "false")
         buildConfigField("Boolean", "NIGHTLY", "false")
+        buildConfigField("long", "DISCORD_APP_ID", "1578052691333226719" + "L")
 
         ndk {
             // False positive, we have x86 abi support
@@ -124,6 +130,22 @@ android {
         aidl = true
         renderScript = false
         shaders = false
+        prefab = hasDiscordSdk
+    }
+
+    if (hasDiscordSdk) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            kotlin.srcDir(if (hasDiscordSdk) "src/discord/kotlin" else "src/discordStub/kotlin")
+        }
     }
 
     flavorDimensions.add("default")
@@ -269,6 +291,9 @@ dependencies {
     // REF: https://square.github.io/leakcanary/
     debugImplementation(libs.leakcanary.android)
     implementation(libs.leakcanary.plumber)
+
+    // Discord Partner SDK
+    if (hasDiscordSdk) implementation(files(discordSdk))
 }
 
 tasks {

@@ -214,6 +214,19 @@ class CrashlyticsLogWriter : LogWriter() {
      * ForegroundServiceStartNotAllowedException), and an extension's own manifest request failing
      * with the site's HTTP status ("Error: manifest 428", same category as "Chapter pages failed:
      * HTTP 5xx").
+     *
+     * Also skips more extension-raised messages that only reflect the site: an incomplete
+     * chapter list, no pages until the chapter is opened in the WebView, a missing CSRF token,
+     * the site refusing requests for a few minutes (rate limit), a Japanese "log in through the
+     * WebView first" prompt, a Chinese "no more results" end of a listing, and an "Error HTTP
+     * 404"-style status raised from the extension's WebView bridge. Also skips Cronet network
+     * failures ("Exception in CronetUrlRequest: net::ERR_…", same category as SocketException)
+     * and a cover whose Brotli-encoded body arrived corrupted (BrotliRuntimeException).
+     *
+     * Also skips more extension prompts and parser failures: passing the site's check or a
+     * captcha in the WebView, a Spanish "log in through the WebView" prompt, a Portuguese "update
+     * the Android System WebView" hint, a ToonDex build id missing from the site, and a Kotatsu
+     * parser not finding a page image ("Image src not found at <url>").
      */
     internal fun Throwable.isIgnoredForCrashlytics(): Boolean {
         var current: Throwable? = this
@@ -356,6 +369,17 @@ class CrashlyticsLogWriter : LogWriter() {
                 current.message == "Could not create split image file" ||
                 current.message == "Could not load images. Open in WebView and try again." ||
                 current.message == "Manga catalog not found" ||
+                current.message == "Chapter list is incomplete" ||
+                current.message == "No pages found, open the chapter in WebView" ||
+                current.message == "CSRF token not found" ||
+                current.message == "The site refused the last request, try again in a few minutes" ||
+                current.message == "まず、WebViewでログインしてください" ||
+                current.message == "没有更多结果了" ||
+                current.message == "Open the chapter in WebView to pass the site's check" ||
+                current.message == "Solve captcha in WebView and retry" ||
+                current.message == "Inicia sesión en WebView para leer este capítulo" ||
+                current.message == "Atualize o Android System WebView para ler este site" ||
+                current.message == "ToonDex buildId not found" ||
                 // The full message is "<prefix>: <raw SQL query> - Can't find FULLTEXT index ...".
                 current.message?.endsWith("Can't find FULLTEXT index matching the column list") == true ||
                 // Extensions phrase this differently (e.g. "Refresh the chapter list."); match loosely.
@@ -381,6 +405,11 @@ class CrashlyticsLogWriter : LogWriter() {
             if (current.message == "Captcha needs interaction, but the app isn't in the foreground") return true
             if (current.message?.matches(EXTENSION_PAGE_HTTP_FAILURE) == true) return true
             if (current.message?.matches(EXTENSION_HTTP_ERROR) == true) return true
+            if (current.message?.matches(EXTENSION_ERROR_HTTP_STATUS) == true) return true
+            if (current.message?.startsWith("Exception in CronetUrlRequest: net::ERR_") == true) return true
+            if (current.message?.startsWith("Image src not found at ") == true) return true
+            // A cover response whose Brotli body arrived corrupted from the source's server.
+            if (current.javaClass.simpleName == "BrotliRuntimeException") return true
             if (current.message?.matches(CHAPTER_NOT_IN_LIST) == true) return true
             if (current.message?.startsWith("User does not have the license of requested content") == true) return true
             if (current.message?.startsWith("Username or password cannot be empty") == true) return true
@@ -414,6 +443,7 @@ class CrashlyticsLogWriter : LogWriter() {
         /** Matches "Chapter page 2 failed: HTTP 521", raised by an extension for a single page request. */
         val EXTENSION_PAGE_HTTP_FAILURE = Regex("""Chapter page \d+ failed: HTTP \d{3}\b.*""")
         val EXTENSION_HTTP_ERROR = Regex("""HTTP error (5\d{2}|40[01345]|410|429|451)""")
+        val EXTENSION_ERROR_HTTP_STATUS = Regex("""Error HTTP \d{3}""")
         val CHAPTER_NOT_IN_LIST = Regex("""Requested chapter of id \d+ not found in chapter list""")
 
         /** Matches "Error: manifest 428", an extension's IOException for a failed manifest request. */

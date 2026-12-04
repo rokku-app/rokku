@@ -2,3 +2,5 @@
 *iml
 *.iml
 custom.gradle
+/libs/discord_partner_sdk.aar
+/.cxx
