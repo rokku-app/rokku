@@ -83,19 +83,17 @@ suspend fun syncChaptersWithSource(
         .flatMap { (_, chapters) ->
             chapters.drop(1)
         }
-    val notInSource = dbChapters.filterNot { dbChapter ->
-        sourceChapters.any { sourceChapter ->
-            dbChapter.url == sourceChapter.url
-        }
-    }
+    val sourceUrls = sourceChapters.mapTo(HashSet()) { it.url }
+    val notInSource = dbChapters.filterNot { it.url in sourceUrls }
     val toDelete = duplicates + notInSource
 
-    val managedUrls = mutableListOf<String>()
+    val managedUrls = HashSet<String>()
+    val dbChaptersByUrl = dbChapters.distinctBy { it.url }.associateBy { it.url }
 
     for (sourceChapter in sourceChapters) {
         val chapter = sourceChapter
 
-        if (chapter.url in managedUrls) continue
+        if (!managedUrls.add(chapter.url)) continue
 
         if (source is HttpSource) {
             source.prepareNewChapter(chapter, manga)
@@ -103,7 +101,7 @@ suspend fun syncChaptersWithSource(
         chapter.chapter_number =
             ChapterRecognition.parseChapterNumber(chapter.name, manga.title, chapter.chapter_number)
 
-        val dbChapter = dbChapters.find { it.url == chapter.url }
+        val dbChapter = dbChaptersByUrl[chapter.url]
 
         // Add the chapter if not in db already, or update if the metadata changed.
         if (dbChapter == null) {
@@ -127,8 +125,6 @@ suspend fun syncChaptersWithSource(
                 toChange.add(update)
             }
         }
-
-        managedUrls.add(chapter.url)
     }
 
     // Return if there's nothing to add, delete or change, avoid unnecessary db transactions.
@@ -159,6 +155,9 @@ suspend fun syncChaptersWithSource(
         deletedChapterNumbers.add(it.chapter_number)
     }
 
+    val deletedChapterNumberDateFetchMap = toDelete.sortedByDescending { it.date_fetch }
+        .associate { it.chapter_number to it.date_fetch }
+
     val now = Date().time
 
     val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead().get()
@@ -183,10 +182,9 @@ suspend fun syncChaptersWithSource(
         chapter.bookmark = chapter.chapter_number in deletedBookmarkedChapterNumbers
 
         // Try to use the fetch date it originally had to not pollute 'Updates' tab
-        toDelete.filter { it.chapter_number == chapter.chapter_number }
-            .minByOrNull { it.date_fetch }?.let {
-                chapter.date_fetch = it.date_fetch
-            }
+        deletedChapterNumberDateFetchMap[chapter.chapter_number]?.let {
+            chapter.date_fetch = it
+        }
 
         changedOrDuplicateReadUrls.add(chapter.url)
 
