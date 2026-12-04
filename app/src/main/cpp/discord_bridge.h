@@ -48,7 +48,9 @@ private:
     discordpp::Client* client_;
     std::atomic<bool> ready_;
     std::atomic<bool> authorized_;
-    mutable std::mutex mutex_;
+    // Recursive: SDK callbacks run inside RunCallbacks(), which holds the lock so Destroy() cannot
+    // delete the client while they run, and the callbacks lock it again.
+    mutable std::recursive_mutex mutex_;
     int64_t appId_;
     JavaVM* javaVm_;
 

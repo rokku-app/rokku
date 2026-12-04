@@ -9,12 +9,6 @@ add_library(
         discord_bridge.cpp
 )
 
-target_include_directories(
-        rokku_discord
-        PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
 target_link_libraries(
         rokku_discord
         discord_partner_sdk::discord_partner_sdk

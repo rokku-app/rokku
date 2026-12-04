@@ -3,8 +3,6 @@ package eu.kanade.tachiyomi.data.connections.discord
 import dev.icerock.moko.resources.StringResource
 import yokai.i18n.MR
 
-const val RICH_PRESENCE_TAG = "discord_rpc"
-
 val DOWNLOAD_BUTTON_LABEL = MR.strings.download_app
 const val DOWNLOAD_BUTTON_URL = "https://github.com/rokku-app/rokku/releases"
 

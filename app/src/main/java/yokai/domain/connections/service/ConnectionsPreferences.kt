@@ -1,5 +1,6 @@
 package yokai.domain.connections.service
 
+import eu.kanade.tachiyomi.core.preference.Preference
 import eu.kanade.tachiyomi.core.preference.PreferenceStore
 import eu.kanade.tachiyomi.data.connections.ConnectionsService
 
@@ -50,15 +51,15 @@ class ConnectionsPreferences(
 
     fun discordShowMangaButton() = preferenceStore.getBoolean("pref_discord_show_manga_button", true)
 
-    fun discordAccounts() = preferenceStore.getString("discord_accounts", "")
+    fun discordAccounts() = preferenceStore.getString(Preference.privateKey("discord_accounts"), "")
 
     companion object {
 
-        fun connectionsUsername(syncId: Long) = "pref_connections_username_$syncId"
+        fun connectionsUsername(syncId: Long) = Preference.privateKey("pref_connections_username_$syncId")
 
-        private fun connectionsPassword(syncId: Long) = "pref_connections_password_$syncId"
+        private fun connectionsPassword(syncId: Long) = Preference.privateKey("pref_connections_password_$syncId")
 
-        private fun connectionsToken(syncId: Long) = "connection_token_$syncId"
+        private fun connectionsToken(syncId: Long) = Preference.privateKey("connection_token_$syncId")
     }
 }
 

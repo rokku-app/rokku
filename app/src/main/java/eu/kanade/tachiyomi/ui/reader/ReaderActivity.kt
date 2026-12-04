@@ -526,6 +526,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     }
 
     private fun updateDiscordPresence(readerChapter: ReaderChapter, totalPages: Int, currentPage: Int = 0) {
+        if (!connectionsPreferences.enableDiscordRPC().get()) return
         val manga = viewModel.manga ?: return
         val chapter = readerChapter.chapter
         val incognito = connectionsPreferences.discordRPCIncognito().get() ||

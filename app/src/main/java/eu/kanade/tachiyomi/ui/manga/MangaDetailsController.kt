@@ -170,6 +170,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
 import uy.kohesive.injekt.injectLazy
+import yokai.domain.connections.service.ConnectionsPreferences
 import yokai.domain.manga.models.cover
 import yokai.i18n.MR
 import yokai.presentation.core.Constants
@@ -270,6 +271,7 @@ class MangaDetailsController :
     private var floatingActionMode: android.view.ActionMode? = null
 
     private val preferences: PreferencesHelper by injectLazy()
+    private val connectionsPreferences: ConnectionsPreferences by injectLazy()
 
     override fun getTitle(): String? {
         return manga?.title
@@ -900,7 +902,7 @@ class MangaDetailsController :
         }
         presenter.refreshRelatedMangaFavorites()
 
-        manga?.let { m ->
+        manga?.takeIf { connectionsPreferences.enableDiscordRPC().get() }?.let { m ->
             viewScope.launch {
                 val ctx = activity ?: return@launch
                 val sourceUrl = (presenter.source as? HttpSource)?.let { source ->

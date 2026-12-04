@@ -4,10 +4,14 @@
 #include <cstring>
 
 #define LOG_TAG "DiscordBridge"
-#define LOGV(...) __android_log_print(ANDROID_LOG_VERBOSE, LOG_TAG, __VA_ARGS__)
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
+#ifdef NDEBUG
+#define LOGD(...) ((void)0)
+#else
+#define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
+#endif
 
 DiscordBridge g_discordBridge;
 
@@ -26,7 +30,7 @@ DiscordBridge::~DiscordBridge() {
 
 bool DiscordBridge::Init(int64_t appId) {
     LOGI("Init called with appId=%lld", (long long)appId);
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (client_) {
         LOGI("Init: client already exists, destroying first");
         DestroyUnlocked();
@@ -41,7 +45,7 @@ bool DiscordBridge::Init(int64_t appId) {
             [this](discordpp::Client::Status status,
                    discordpp::Client::Error error,
                    int32_t errorDetail) {
-                std::lock_guard<std::mutex> lock(mutex_);
+                std::lock_guard<std::recursive_mutex> lock(mutex_);
                 const char* statusStr = "Unknown";
                 switch (status) {
                     case discordpp::Client::Status::Connecting:    statusStr = "Connecting"; break;
@@ -105,7 +109,7 @@ void DiscordBridge::Authorize() {
     LOGI("Authorize called (client_=%s, authorized_=%s)",
          client_ ? "exists" : "null",
          authorized_ ? "true" : "false");
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) {
         LOGE("Authorize: no client, aborting");
         return;
@@ -245,21 +249,20 @@ void DiscordBridge::SetActivity(
     const char* button1Label, const char* button1Url,
     const char* button2Label, const char* button2Url
 ) {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) { LOGW("SetActivity: no client, skipping"); return; }
     if (!ready_) {
-        LOGW("SetActivity: not ready (ready_=false), skipping activity for name=%s",
-             name ? name : "null");
+        LOGW("SetActivity: not ready (ready_=false), skipping");
         return;
     }
-    LOGI("SetActivity: type=%d name=%s state=%s details=%s startSecs=%lld endSecs=%lld",
+    LOGD("SetActivity: type=%d name=%s state=%s details=%s startSecs=%lld endSecs=%lld",
          activityType,
          name ? name : "null", state ? state : "null", details ? details : "null",
          (long long)startSecs, (long long)endSecs);
-    LOGI("SetActivity: largeImage=%s largeText=%s smallImage=%s smallText=%s",
+    LOGD("SetActivity: largeImage=%s largeText=%s smallImage=%s smallText=%s",
          largeImage ? largeImage : "null", largeText ? largeText : "null",
          smallImage ? smallImage : "null", smallText ? smallText : "null");
-    LOGI("SetActivity: btn1=%s/%s btn2=%s/%s",
+    LOGD("SetActivity: btn1=%s/%s btn2=%s/%s",
          button1Label ? button1Label : "null", button1Url ? button1Url : "null",
          button2Label ? button2Label : "null", button2Url ? button2Url : "null");
 
@@ -323,7 +326,7 @@ void DiscordBridge::SetActivity(
 }
 
 void DiscordBridge::SetOnlineStatus(int statusType) {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) { LOGW("SetOnlineStatus: no client, skipping"); return; }
     if (!ready_) { LOGW("SetOnlineStatus: not ready, skipping"); return; }
     LOGI("SetOnlineStatus: setting status to %d", statusType);
@@ -347,7 +350,7 @@ void DiscordBridge::SetOnlineStatus(int statusType) {
 }
 
 void DiscordBridge::Clear() {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) {
         LOGW("Clear: no client, skipping");
         return;
@@ -372,7 +375,7 @@ void DiscordBridge::Shutdown() {
          ready_ ? "true" : "false",
          authorized_ ? "true" : "false",
          client_ ? "exists" : "null");
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) {
         LOGW("Shutdown: no client, nothing to do");
         return;
@@ -397,7 +400,7 @@ void DiscordBridge::SetTokenAndConnect(const char* token) {
          ready_ ? "true" : "false",
          authorized_ ? "true" : "false");
     if (!token) { LOGE("SetTokenAndConnect: null token"); return; }
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) { LOGE("SetTokenAndConnect: no client"); return; }
     if (token && strlen(token) == 0) { LOGW("SetTokenAndConnect: empty token"); return; }
     try {
@@ -408,12 +411,12 @@ void DiscordBridge::SetTokenAndConnect(const char* token) {
             std::string(token),
             [this](discordpp::ClientResult result) {
                 if (result.Successful()) {
-                    std::lock_guard<std::mutex> lk(mutex_);
+                    std::lock_guard<std::recursive_mutex> lk(mutex_);
                     authorized_ = true;
                     LOGI("SetTokenAndConnect: UpdateToken succeeded, authorized_=true");
                 } else {
                     {
-                        std::lock_guard<std::mutex> lk(mutex_);
+                        std::lock_guard<std::recursive_mutex> lk(mutex_);
                         authorized_ = false;
                     }
                     LOGE("SetTokenAndConnect: UpdateToken FAILED: err=%s errCode=%d retryable=%s",
@@ -434,7 +437,7 @@ void DiscordBridge::SetTokenAndConnect(const char* token) {
 void DiscordBridge::Connect() {
     LOGI("Connect called (ready_=%s, authorized_=%s)",
          ready_ ? "true" : "false", authorized_ ? "true" : "false");
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!client_) { LOGE("Connect: no client"); return; }
     if (ready_) {
         LOGW("Connect: already ready, skipping");
@@ -452,10 +455,9 @@ void DiscordBridge::Connect() {
 }
 
 void DiscordBridge::RunCallbacks() {
-    LOGV("RunCallbacks: entering");
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     try {
         discordpp::RunCallbacks();
-        LOGV("RunCallbacks: completed successfully");
     } catch (const std::exception& e) {
         LOGE("RunCallbacks threw exception: %s", e.what());
     } catch (...) {
@@ -495,7 +497,7 @@ void DiscordBridge::Destroy() {
          ready_ ? "true" : "false",
          authorized_ ? "true" : "false",
          client_ ? "exists" : "null");
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
     DestroyUnlocked();
 }
 

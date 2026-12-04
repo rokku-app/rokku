@@ -16,6 +16,7 @@ import dev.icerock.moko.resources.compose.stringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
+import eu.kanade.tachiyomi.data.connections.discord.DiscordSdk
 import eu.kanade.tachiyomi.ui.main.FloatingSearchInterface
 import eu.kanade.tachiyomi.ui.more.AboutController
 import eu.kanade.tachiyomi.ui.setting.SettingsLegacyController
@@ -97,11 +98,13 @@ class SettingsMainController : SettingsLegacyController(), FloatingSearchInterfa
                 context.toast(MR.strings.tracking_legacy_notice)
             }
         }
-        preference {
-            iconRes = R.drawable.ic_link_24dp
-            iconTint = tintColor
-            titleRes = MR.strings.connections
-            onClick { navigateTo(SettingsConnectionsController()) }
+        if (DiscordSdk.AVAILABLE) {
+            preference {
+                iconRes = R.drawable.ic_link_24dp
+                iconTint = tintColor
+                titleRes = MR.strings.connections
+                onClick { navigateTo(SettingsConnectionsController()) }
+            }
         }
         preference {
             iconRes = R.drawable.ic_storage_24dp

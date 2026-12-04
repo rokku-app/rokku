@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.data.connections.discord
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.util.system.launchIO
@@ -18,6 +20,9 @@ object DiscordAuthHelper {
 
     @OptIn(DelicateCoroutinesApi::class)
     fun startLogin(context: Context, onResult: (Boolean) -> Unit = {}) {
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .firstNotNullOfOrNull { it as? Activity }
+            ?.let(DiscordRpcManager::setEngineActivity)
         if (!DiscordRpcManager.isInitialized()) {
             DiscordRpcManager.init(context.applicationContext)
         }

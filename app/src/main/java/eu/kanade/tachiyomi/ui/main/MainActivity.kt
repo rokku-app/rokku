@@ -310,9 +310,9 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
 
         super.onCreate(savedInstanceState)
 
-        DiscordRpcManager.setEngineActivity(this)
         DiscordTokenStore.init(applicationContext)
         if (connectionsPreferences.enableDiscordRPC().get()) {
+            DiscordRpcManager.setEngineActivity(this)
             DiscordRpcManager.init(applicationContext)
         }
 
@@ -324,6 +324,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
                 .drop(1)
                 .onEach {
                     if (it) {
+                        DiscordRpcManager.setEngineActivity(this@MainActivity)
                         DiscordRPCService.start(this@MainActivity.applicationContext)
                     } else {
                         DiscordRPCService.stop(this@MainActivity.applicationContext, 0L)

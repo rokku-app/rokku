@@ -10,6 +10,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Additions
+- Added Discord Rich Presence (off by default, Settings > Connections > Discord): after logging in with Discord, your profile shows the manga you are reading ([@Hiirbaf](https://github.com/Hiirbaf))
+
 ## [1.8.1]
 
 > **Backup before updating is recommended if you are coming from 1.7.1 or older.** Since 1.8.0 the database schema is different. The change can't be undone, so older versions can't open the updated database. Create a backup in Settings > Data and storage before updating.

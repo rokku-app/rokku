@@ -5,8 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
-import com.discord.socialsdk.AuthenticationClientCallback
-import com.discord.socialsdk.NativeCalls
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import kotlinx.coroutines.CoroutineScope
@@ -100,45 +98,46 @@ object DiscordRpcManager {
     }
 
     fun setEngineActivity(activity: android.app.Activity) {
+        if (!DiscordSdk.AVAILABLE) return
         try {
-            com.discord.socialsdk.DiscordSocialSdkInit.setEngineActivity(activity)
+            DiscordSdk.setEngineActivity(activity)
             engineActivitySet = true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "setEngineActivity failed", e)
         }
     }
 
     @JvmStatic
     fun onNativeStatusChanged(statusCode: Int, ready: Boolean, authorized: Boolean) {
-        synchronized(this) {
-            Log.i(TAG, "onNativeStatusChanged: statusCode=$statusCode ready=$ready authorized=$authorized")
-            readyInternal = ready
-            authorizedInternal = authorized
-            _connectionStatus.value = when {
-                ready && authorized -> Status.Connected
-                statusCode == 0 || (!ready && !authorized) -> Status.Disconnected
-                else -> Status.Authorizing
-            }
+        // Called with the native lock held: taking this object's monitor here would deadlock against
+        // the methods below that call into native code while holding it.
+        Log.i(TAG, "onNativeStatusChanged: statusCode=$statusCode ready=$ready authorized=$authorized")
+        readyInternal = ready
+        authorizedInternal = authorized
+        _connectionStatus.value = when {
+            ready && authorized -> Status.Connected
+            statusCode == 0 || (!ready && !authorized) -> Status.Disconnected
+            else -> Status.Authorizing
+        }
 
-            if (!authorized && !ready && initialized.get()) {
-                val rt = getRefreshToken()
-                val now = System.currentTimeMillis()
+        if (!authorized && !ready && initialized.get()) {
+            val rt = getRefreshToken()
+            val now = System.currentTimeMillis()
 
-                if (!rt.isNullOrBlank() &&
-                    DiscordTokenStore.isExpired() &&
-                    now - lastAutoRefreshTime > 60_000L
-                ) {
-                    lastAutoRefreshTime = now
-                    Log.i(
-                        TAG,
-                        "onNativeStatusChanged: disconnected & unauthorized with expired access token and refresh token available, attempting auto-refresh",
-                    )
-                    CoroutineScope(Dispatchers.IO).launch {
-                        if (refreshAccessTokenSync()) {
-                            val newToken = accessToken
-                            if (newToken != null) {
-                                applyTokenAndConnect(newToken)
-                            }
+            if (!rt.isNullOrBlank() &&
+                DiscordTokenStore.isExpired() &&
+                now - lastAutoRefreshTime > 60_000L
+            ) {
+                lastAutoRefreshTime = now
+                Log.i(
+                    TAG,
+                    "onNativeStatusChanged: disconnected & unauthorized with expired access token and refresh token available, attempting auto-refresh",
+                )
+                CoroutineScope(Dispatchers.IO).launch {
+                    if (refreshAccessTokenSync()) {
+                        val newToken = accessToken
+                        if (newToken != null) {
+                            applyTokenAndConnect(newToken)
                         }
                     }
                 }
@@ -222,6 +221,7 @@ object DiscordRpcManager {
 
     fun init(context: Context) {
         DiscordTokenStore.init(context.applicationContext)
+        if (!DiscordSdk.AVAILABLE) return
         if (!initialized.compareAndSet(false, true)) {
             Log.i(TAG, "init: already initialized, skipping")
             return
@@ -230,7 +230,7 @@ object DiscordRpcManager {
         try {
             System.loadLibrary("rokku_discord")
             Log.i(TAG, "init: native library loaded successfully")
-        } catch (e: UnsatisfiedLinkError) {
+        } catch (e: Throwable) {
             Log.e(TAG, "init: Failed to load native library", e)
             initialized.set(false)
             return
@@ -329,36 +329,30 @@ object DiscordRpcManager {
 
         Log.i(TAG, "authorize: calling NativeCalls.authorize with oauthUrl")
 
-        val callback = object : AuthenticationClientCallback(0) {
-            private val codeVerifier = verifier
-            private var callbackFired = false
-
-            override fun onAuthorizationComplete(error: String?, authCode: String?, state: String?) {
+        var callbackFired = false
+        try {
+            DiscordSdk.authorize(oauthUrl) { error, authCode ->
                 if (callbackFired) {
                     Log.w(TAG, "authorize: callback already fired, ignoring duplicate")
-                    return
+                    return@authorize
                 }
                 callbackFired = true
 
                 if (!error.isNullOrEmpty()) {
                     Log.e(TAG, "authorize: onAuthorizationComplete returned error=$error")
                     onComplete(false)
-                    return
+                    return@authorize
                 }
 
                 if (authCode.isNullOrEmpty()) {
                     Log.w(TAG, "authorize: onAuthorizationComplete returned null/empty authCode")
                     onComplete(false)
-                    return
+                    return@authorize
                 }
 
                 Log.i(TAG, "authorize: got authCode (length=${authCode.length}), exchanging for token")
-                exchangeCodeForToken(authCode, codeVerifier, onComplete)
+                exchangeCodeForToken(authCode, verifier, onComplete)
             }
-        }
-
-        try {
-            NativeCalls.authorize(oauthUrl, callback)
             Log.i(TAG, "authorize: NativeCalls.authorize returned successfully")
         } catch (e: Exception) {
             Log.e(TAG, "authorize: NativeCalls.authorize threw exception", e)
@@ -494,14 +488,16 @@ object DiscordRpcManager {
     fun setActivity(activity: DiscordNativeActivity) {
         synchronized(this) {
             if (!readyInternal) {
-                Log.w(TAG, "setActivity: skipping — ready=false, activity name=${activity.name}")
+                Log.w(TAG, "setActivity: skipping — ready=false")
                 return
             }
         }
-        Log.i(
-            TAG,
-            "setActivity: type=${activity.activityType} name=${activity.name} state=${activity.state} details=${activity.details}",
-        )
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                TAG,
+                "setActivity: type=${activity.activityType} name=${activity.name} state=${activity.state} details=${activity.details}",
+            )
+        }
         nativeSetActivity(
             activity.activityType,
             activity.name, activity.state, activity.details,
