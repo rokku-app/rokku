@@ -25,6 +25,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed "Open in WebView" ignoring a source's own user agent
 - The default user agent now follows the installed WebView's Chrome version
 - Fixed the reader's back arrow closing the app when a chapter was opened from a notification; it now opens the entry
+- Fixed downloads of sources that don't use the usual web source base going missing after restarting the app
 
 ## [1.8.1]
 
