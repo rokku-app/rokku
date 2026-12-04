@@ -865,6 +865,10 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             }
             startActivity(intent)
             finishAfterTransition()
+        } else if (isTaskRoot && viewModel.manga?.id != null) {
+            // Opened on its own, e.g. from a notification, where going back would close the app
+            startActivity(SearchActivity.openMangaIntent(this, viewModel.manga?.id, canReturnToMain = true))
+            finishAfterTransition()
         } else {
             backPressedCallback?.isEnabled = false
             onBackPressedDispatcher.onBackPressed()

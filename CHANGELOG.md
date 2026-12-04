@@ -24,6 +24,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed sites in WebView that need third-party cookies, such as embedded logins or captchas, and sites telling WebView apart from Chrome
 - Fixed "Open in WebView" ignoring a source's own user agent
 - The default user agent now follows the installed WebView's Chrome version
+- Fixed the reader's back arrow closing the app when a chapter was opened from a notification; it now opens the entry
 
 ## [1.8.1]
 
