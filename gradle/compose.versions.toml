@@ -1,5 +1,5 @@
 [versions]
-compose = "2026.11.01"
+compose = "2026.12.00"
 
 [libraries]
 bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
