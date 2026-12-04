@@ -21,6 +21,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed the app freezing (app-not-responding) after many failed attempts to open online chapters, because every failed attempt kept a background thread busy forever
 - Fixed a crash on some older Android versions when leaving a manga's page after selecting text in its expanded description
 - Fixed restoring a backup taking much longer than in 1.7.1
+- Fixed sites in WebView that need third-party cookies, such as embedded logins or captchas, and sites telling WebView apart from Chrome
+- Fixed "Open in WebView" ignoring a source's own user agent
+- The default user agent now follows the installed WebView's Chrome version
 
 ## [1.8.1]
 

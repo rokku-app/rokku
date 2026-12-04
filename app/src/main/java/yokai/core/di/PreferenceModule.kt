@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.core.storage.AndroidStorageFolderProvider
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.TrackPreferences
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.util.system.WebViewUtil
 import org.koin.dsl.module
 import yokai.domain.backup.BackupPreferences
 import yokai.domain.base.BasePreferences
@@ -44,6 +45,7 @@ fun preferenceModule(application: Application) = module {
         NetworkPreferences(
             get(),
             BuildConfig.FLAVOR == "dev" || BuildConfig.DEBUG,
+            WebViewUtil.getDefaultUserAgent(),
         )
     }
 

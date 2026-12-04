@@ -5,13 +5,14 @@ import eu.kanade.tachiyomi.core.preference.PreferenceStore
 class NetworkPreferences(
     private val preferenceStore: PreferenceStore,
     private val verboseLogging: Boolean,
+    private val fallbackUserAgent: String = DEFAULT_USER_AGENT,
 ) {
 
     fun verboseLogging() = preferenceStore.getBoolean("verbose_logging", verboseLogging)
 
     fun dohProvider() = preferenceStore.getInt("doh_provider", -1)
 
-    fun defaultUserAgent() = preferenceStore.getString("default_user_agent", DEFAULT_USER_AGENT)
+    fun defaultUserAgent() = preferenceStore.getString("default_user_agent", fallbackUserAgent)
 
     companion object {
         const val DEFAULT_USER_AGENT =
