@@ -149,8 +149,8 @@ class MangaBackupRestorer(
         }
         fetchedManga.id ?: return
 
-        val persistedChapters = restoreChapters(fetchedManga, chapters)
-        updateFetchInterval(fetchedManga, updateManga, getChapter, foundRelease = false, fetchedManga.next_update)
+        val (persistedChapters, allChapters) = restoreChapters(fetchedManga, chapters)
+        updateFetchInterval(fetchedManga, updateManga, getChapter, foundRelease = false, fetchedManga.next_update, allChapters)
         restoreExtras(fetchedManga, persistedChapters, categories, history, tracks, backupCategories, filteredScanlators, customManga)
     }
 
@@ -165,16 +165,17 @@ class MangaBackupRestorer(
         filteredScanlators: List<String>,
         customManga: CustomMangaInfo?,
     ) {
-        val persistedChapters = restoreChapters(backupManga, chapters)
-        updateFetchInterval(backupManga, updateManga, getChapter, foundRelease = false, restoredNextUpdate)
+        val (persistedChapters, allChapters) = restoreChapters(backupManga, chapters)
+        updateFetchInterval(backupManga, updateManga, getChapter, foundRelease = false, restoredNextUpdate, allChapters)
         restoreExtras(backupManga, persistedChapters, categories, history, tracks, backupCategories, filteredScanlators, customManga)
     }
 
     /**
      * Restores this manga's chapters and returns them as persisted in the database (i.e. with
-     * their real chapter ids), so callers don't need to re-query chapters by url afterwards.
+     * their real chapter ids), so callers don't need to re-query chapters by url afterwards,
+     * along with every chapter the manga now has.
      */
-    private suspend fun restoreChapters(manga: Manga, chapters: List<Chapter>): List<Chapter> {
+    private suspend fun restoreChapters(manga: Manga, chapters: List<Chapter>): Pair<List<Chapter>, List<Chapter>> {
         val dbChapters = getChapter.awaitAll(manga)
 
         // Backups can contain the same chapter url more than once (e.g. re-exported after a
@@ -210,7 +211,7 @@ class MangaBackupRestorer(
         // insertChapter.awaitBulk returns copies of the inserted chapters with their real ids,
         // it doesn't mutate the passed-in list.
         val insertedChapters = newChapters[false]?.let { insertChapter.awaitBulk(it) } ?: emptyList()
-        return updatedChapters + insertedChapters
+        return (updatedChapters + insertedChapters) to (dbChapters + insertedChapters)
     }
 
     private suspend fun restoreExtras(

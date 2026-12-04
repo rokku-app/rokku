@@ -20,6 +20,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed the long strip reader briefly freezing while scrolling on some 120 Hz devices, and made scrolling smoother in other lists
 - Fixed the app freezing (app-not-responding) after many failed attempts to open online chapters, because every failed attempt kept a background thread busy forever
 - Fixed a crash on some older Android versions when leaving a manga's page after selecting text in its expanded description
+- Fixed restoring a backup taking much longer than in 1.7.1
 
 ## [1.8.1]
 

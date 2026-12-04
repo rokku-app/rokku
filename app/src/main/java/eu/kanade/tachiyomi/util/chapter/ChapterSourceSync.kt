@@ -248,6 +248,7 @@ suspend fun syncChaptersWithSource(
  *
  * @param restoredNextUpdate a next update from a backup, kept when it is still ahead since it was
  * worked out with the chapters the backup came from.
+ * @param knownChapters the manga's chapters, when the caller already has them.
  */
 suspend fun updateFetchInterval(
     manga: Manga,
@@ -255,6 +256,7 @@ suspend fun updateFetchInterval(
     getChapter: GetChapter,
     foundRelease: Boolean,
     restoredNextUpdate: Long = 0,
+    knownChapters: List<Chapter>? = null,
 ) {
     val mangaId = manga.id ?: return
     try {
@@ -264,7 +266,7 @@ suspend fun updateFetchInterval(
         val chapters = if (manga.fetch_interval < 0) {
             emptyList()
         } else {
-            getChapter.awaitAll(manga).map {
+            (knownChapters ?: getChapter.awaitAll(manga)).map {
                 ChapterReleaseDate(
                     dateUpload = it.date_upload.takeIf { upload -> upload > 0 }?.let(Instant::fromEpochMilliseconds),
                     dateFetch = Instant.fromEpochMilliseconds(it.date_fetch),
@@ -282,9 +284,12 @@ suspend fun updateFetchInterval(
             window = window,
             foundRelease = foundRelease,
         )
-        manga.fetch_interval = result.fetchInterval
-        manga.next_update = restoredNextUpdate.takeIf { it >= window.start.toEpochMilliseconds() }
+        val nextUpdate = restoredNextUpdate.takeIf { it >= window.start.toEpochMilliseconds() }
             ?: result.nextUpdate.toEpochMilliseconds()
+        // Every write makes the library reload, so skip the ones that change nothing
+        if (result.fetchInterval == manga.fetch_interval && nextUpdate == manga.next_update) return
+        manga.fetch_interval = result.fetchInterval
+        manga.next_update = nextUpdate
         updateManga.await(
             MangaUpdate(mangaId, fetchInterval = manga.fetch_interval, nextUpdate = manga.next_update),
         )
