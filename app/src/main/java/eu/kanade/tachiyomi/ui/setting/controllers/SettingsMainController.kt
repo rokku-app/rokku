@@ -134,6 +134,9 @@ class SettingsMainController : SettingsLegacyController(), FloatingSearchInterfa
             titleRes = MR.strings.about
             onClick { navigateTo(AboutController()) }
         }
+        for (i in 0 until preferenceCount) {
+            getPreference(i).layoutResource = R.layout.pref_settings_main_item
+        }
         this
     }
 
