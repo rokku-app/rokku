@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepo
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.domain.extension.repo.ExtensionRepoRepository
+import yokai.domain.extension.repo.interactor.CreateExtensionRepo
 
 class ExtensionReposBackupRestorer(
     private val extensionRepoRepository: ExtensionRepoRepository = Injekt.get(),
@@ -16,7 +17,11 @@ class ExtensionReposBackupRestorer(
             // replaceRepository() resolves conflicts on the fingerprint instead, which is what
             // we want here: the fingerprint is the repo's trust anchor, and a backup should win
             // over whatever base_url a same-fingerprint repo is currently registered under.
-            extensionRepoRepository.replaceRepository(it.getExtensionRepo())
+            // Mihon's extension store backups reuse this field number but store the full index URL
+            // (e.g. .../index.pb) where Rokku keeps the repo base URL
+            val repo = it.getExtensionRepo()
+            val baseUrl = CreateExtensionRepo.normalizeToBaseUrl(repo.baseUrl) ?: repo.baseUrl.removeSuffix("/repo.json")
+            extensionRepoRepository.replaceRepository(repo.copy(baseUrl = baseUrl))
         }
     }
 }

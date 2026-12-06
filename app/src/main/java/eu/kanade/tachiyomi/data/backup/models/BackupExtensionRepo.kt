@@ -25,7 +25,9 @@ data class BackupExtensionRepo(
     companion object {
         fun copyFrom(repo: ExtensionRepo): BackupExtensionRepo {
             return BackupExtensionRepo(
-                baseUrl = repo.baseUrl,
+                // Mihon reads this field as the store's index URL; a repo.json URL is what it
+                // expects for a legacy repo, and Rokku's restore strips it back to the base URL
+                baseUrl = "${repo.baseUrl}/repo.json",
                 name = repo.name,
                 shortName = repo.shortName,
                 website = repo.website,

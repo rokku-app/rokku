@@ -27,6 +27,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed the reader's back arrow closing the app when a chapter was opened from a notification; it now opens the entry
 - Fixed downloads of sources that don't use the usual web source base going missing after restarting the app
 - Fixed duplicate chapters from other scanlators staying downloaded after being marked as read with "Remove after read" on
+- Fixed extensions disappearing after restoring a backup from a recent Mihon version, and extension repos from Rokku backups not working when restored in Mihon
 
 ## [1.8.1]
 
