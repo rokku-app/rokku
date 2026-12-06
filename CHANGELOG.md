@@ -29,6 +29,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed duplicate chapters from other scanlators staying downloaded after being marked as read with "Remove after read" on
 - Fixed extensions disappearing after restoring a backup from a recent Mihon version, and extension repos from Rokku backups not working when restored in Mihon
 - Fixed a crash when closing the library search after opening an entry from the results
+- Fixed the library search showing every entry when repeating the previous search
 
 ## [1.8.1]
 

@@ -150,13 +150,17 @@ class LibraryCategoryAdapter(val controller: LibraryController?) :
         }
     }
 
+    // Kept here instead of FlexibleAdapter.setFilter: with a filter set, updateDataSet hands the
+    // list to the adapter's own async filter, which skips a query equal to the last one it ran
+    var searchQuery = ""
+
     private fun performFilter() {
         runBlocking { performFilterAsync() }
     }
 
     suspend fun performFilterAsync() {
-        val s = getFilter(String::class.java)
-        if (s.isNullOrBlank()) {
+        val s = searchQuery
+        if (s.isBlank()) {
             if (mangas.firstOrNull()?.filter?.isNotBlank() == true) {
                 mangas.forEach { it.filter = "" }
             }
@@ -171,7 +175,7 @@ class LibraryCategoryAdapter(val controller: LibraryController?) :
                 updateDataSet(filteredManga)
             }
         }
-        isLongPressDragEnabled = libraryListener?.canDrag() == true && s.isNullOrBlank()
+        isLongPressDragEnabled = libraryListener?.canDrag() == true && s.isBlank()
         setItemsPerCategoryMap()
         notifyDataSetChanged()
     }
