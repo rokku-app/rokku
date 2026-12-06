@@ -415,6 +415,8 @@
     <string name="version_">Version: %1$s</string>
     <string name="language_">Language: %1$s</string>
     <string name="pref_allowed_content_warnings">Allowed content warnings</string>
+    <string name="pref_apply_content_warnings_to_installed">Also apply to installed extensions</string>
+    <string name="pref_apply_content_warnings_to_installed_summary">When off, extensions you already installed keep loading and updating regardless of their warning</string>
     <string name="ext_content_warning_safe">Safe</string>
     <string name="nsfw_short">18+</string>
     <string name="ext_mixed_short">Mixed</string>
