@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.util
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -19,9 +20,14 @@ import eu.kanade.tachiyomi.util.system.withUIContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import yokai.domain.storage.StorageManager
 import yokai.i18n.MR
 import yokai.util.lang.getString
+import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class CrashLogUtil(private val context: Context) {
 
@@ -52,12 +58,23 @@ class CrashLogUtil(private val context: Context) {
             } else {
                 ""
             }
-            Runtime.getRuntime().exec("logcat $pidArg$filterSpec -d -f ${file.absolutePath}")
+            Runtime.getRuntime().exec("logcat $pidArg$filterSpec -d -f ${file.absolutePath}").waitFor()
+            saveCopyToLogsDirectory(file)
 
             showNotification(file.getUriCompat(context))
         } catch (e: IOException) {
             withUIContext { context.toast("Failed to get logs") }
         }
+    }
+
+    private fun saveCopyToLogsDirectory(file: File) {
+        runCatching {
+            val timestamp = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ENGLISH).format(Date())
+            val copy = Injekt.get<StorageManager>().getLogsDirectory()
+                ?.createFile("rokku_crash_logs_$timestamp.txt")
+                ?: return
+            copy.openOutputStream().use { output -> file.inputStream().use { it.copyTo(output) } }
+        }.onFailure { Logger.e(it) { "Failed to save a copy of the crash logs" } }
     }
 
     fun getDebugInfo(): String {

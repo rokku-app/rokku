@@ -15,6 +15,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Allowing Mixed or 18+ content warnings now asks for your screen lock first
 - Added "Also apply to installed extensions" (Settings > Browse): when off, extensions you already installed keep loading regardless of their content warning
 - Changing allowed content warnings, trusting an extension, revoking trust or adding/removing a repo now takes effect right away, without restarting the app
+- Exported crash logs are now also saved in the logs folder of the storage location
 
 ### Fixes
 - Fixed Suggestions always being empty for entries from sources with "hentai" or "adult" in their name, such as NHentai
