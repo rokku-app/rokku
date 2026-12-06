@@ -672,10 +672,15 @@ class ReaderViewModel(
     private suspend fun onChapterReadComplete(readerChapter: ReaderChapter) {
         readerChapter.chapter.read = true
         updateTrackChapterAfterReading(readerChapter)
+        markDuplicatesAsRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
+    }
 
-        val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead().get()
+    private val markDuplicateAsRead: Boolean
+        get() = libraryPreferences.markDuplicateReadChapterAsRead().get()
             .contains(LibraryPreferences.MARK_DUPLICATE_READ_CHAPTER_READ_EXISTING)
+
+    private suspend fun markDuplicatesAsRead(readerChapter: ReaderChapter) {
         if (!markDuplicateAsRead) return
 
         val duplicateUnreadChapters = unfilteredChapterList
@@ -1082,7 +1087,15 @@ class ReaderViewModel(
         val manga = manga ?: return
 
         viewModelScope.launchNonCancellableIO {
-            downloadManager.enqueueDeleteChapters(listOf(chapter.chapter), manga)
+            downloadManager.enqueueDeleteChapters(listOf(chapter.chapter) + readDuplicatesOf(chapter.chapter, manga), manga)
+        }
+    }
+
+    // Duplicates marked read on our behalf would otherwise stay downloaded forever
+    private suspend fun readDuplicatesOf(chapter: Chapter, manga: Manga): List<Chapter> {
+        if (!markDuplicateAsRead || !chapter.isRecognizedNumber) return emptyList()
+        return getChapter.awaitAll(manga.id!!, false).filter {
+            it.id != chapter.id && it.read && it.isRecognizedNumber && it.chapter_number == chapter.chapter_number
         }
     }
 
