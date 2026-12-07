@@ -37,6 +37,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed slow app start when extensions are installed both privately and on the device
 - Fixed trackers sometimes receiving the same reading progress twice after reaching the last page
 - Fixed extensions that reuse data from the stored chapters (such as Comix) not getting it, or getting it out of order, on library updates
+- Fixed reading history being lost when a source republishes chapters under new links
 
 ## [1.8.1]
 

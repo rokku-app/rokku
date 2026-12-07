@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.util.chapter
 
 import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.copyFrom
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.domain.manga.models.Manga
@@ -21,6 +22,8 @@ import yokai.domain.chapter.interactor.InsertChapter
 import yokai.domain.chapter.interactor.UpdateChapter
 import yokai.domain.chapter.models.ChapterUpdate
 import yokai.domain.chapter.services.ChapterRecognition
+import yokai.domain.history.interactor.GetHistory
+import yokai.domain.history.interactor.UpsertHistory
 import yokai.domain.library.LibraryPreferences
 import yokai.domain.manga.interactor.GetExcludedScanlators
 import yokai.domain.manga.interactor.UpdateManga
@@ -52,6 +55,8 @@ suspend fun syncChaptersWithSource(
     handler: DatabaseHandler = Injekt.get(),
     libraryPreferences: LibraryPreferences = Injekt.get(),
     getExcludedScanlators: GetExcludedScanlators = Injekt.get(),
+    getHistory: GetHistory = Injekt.get(),
+    upsertHistory: UpsertHistory = Injekt.get(),
 ): Pair<List<Chapter>, List<Chapter>> {
     if (rawSourceChapters.isEmpty()) {
         throw Exception("No chapters found")
@@ -207,6 +212,15 @@ suspend fun syncChaptersWithSource(
     val knownChapters = chaptersAfterSync(dbChapters, toDelete, toChange, updatedToAdd, filteredScanlators)
     val fetchInterval = computeFetchInterval(manga, getChapter, foundRelease, knownChapters = knownChapters)
 
+    // Deleting a chapter also deletes its history, so a source re-releasing chapters under new urls
+    // would otherwise drop the manga from history
+    val deletedHistory = if (toDelete.isNotEmpty() && manga.id != null) {
+        val deletedIds = toDelete.mapNotNull { it.id }.toSet()
+        getHistory.awaitAllByMangaId(manga.id!!).filter { it.chapter_id in deletedIds }
+    } else {
+        emptyList()
+    }
+
     handler.await(inTransaction = true) {
         if (toDelete.isNotEmpty()) {
             val idsToDelete = toDelete.mapNotNull { it.id }
@@ -215,6 +229,10 @@ suspend fun syncChaptersWithSource(
 
         if (updatedToAdd.isNotEmpty()) {
             updatedToAdd = insertChapter.awaitBulk(updatedToAdd)
+        }
+
+        if (deletedHistory.isNotEmpty()) {
+            upsertHistory.awaitBulk(transferHistory(deletedHistory, toDelete, updatedToAdd))
         }
 
         if (toChange.isNotEmpty()) {
@@ -251,6 +269,29 @@ suspend fun syncChaptersWithSource(
         },
         toDelete.filterNot { it.url in changedOrDuplicateReadUrls },
     )
+}
+
+/**
+ * Moves the history of [deleted] chapters to the [added] chapters that replace them: same number,
+ * preferring the same scanlator. Each history entry moves at most once.
+ */
+internal fun transferHistory(history: List<History>, deleted: List<Chapter>, added: List<Chapter>): List<History> {
+    val deletedById = deleted.associateBy { it.id }
+    val remaining = history.mapNotNull { entry -> deletedById[entry.chapter_id]?.let { it to entry } }.toMutableList()
+    return added.mapNotNull { chapter ->
+        val newId = chapter.id ?: return@mapNotNull null
+        if (!chapter.isRecognizedNumber) return@mapNotNull null
+        val sameNumber = remaining.filter { (old, _) -> old.chapter_number == chapter.chapter_number }
+        val match = sameNumber.firstOrNull { (old, _) -> old.scanlator == chapter.scanlator }
+            ?: sameNumber.firstOrNull()
+            ?: return@mapNotNull null
+        remaining.remove(match)
+        History.create().apply {
+            chapter_id = newId
+            last_read = match.second.last_read
+            time_read = match.second.time_read
+        }
+    }
 }
 
 /**
