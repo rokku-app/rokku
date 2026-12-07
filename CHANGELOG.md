@@ -35,6 +35,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed a crash when closing the library search after opening an entry from the results
 - Fixed the library search showing every entry when repeating the previous search
 - Fixed slow app start when extensions are installed both privately and on the device
+- Fixed trackers sometimes receiving the same reading progress twice after reaching the last page
 
 ## [1.8.1]
 

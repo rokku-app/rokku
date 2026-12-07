@@ -14,6 +14,8 @@ import eu.kanade.tachiyomi.util.system.w
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.domain.chapter.interactor.UpdateChapter
@@ -99,7 +101,7 @@ suspend fun updateTrackChapterRead(
     retryWhenOnline: Boolean = false,
     getTrack: GetTrack = Injekt.get(),
     insertTrack: InsertTrack = Injekt.get(),
-): List<Pair<TrackService, String?>> {
+): List<Pair<TrackService, String?>> = trackUpdateMutex.withLock {
     val trackManager = Injekt.get<TrackManager>()
     val trackList = getTrack.awaitAllByMangaId(mangaId)
     val failures = mutableListOf<Pair<TrackService, String?>>()
@@ -124,8 +126,12 @@ suspend fun updateTrackChapterRead(
             }
         }
     }
-    return failures
+    failures
 }
+
+// Reaching the last page again before the tracker answered would otherwise send the same update
+// once per visit: the saved progress, which skips repeats, is only written after the request.
+private val trackUpdateMutex = Mutex()
 
 /**
  * Fills in the reading dates the trackers already accept but nothing was setting. Existing values
