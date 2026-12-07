@@ -475,6 +475,8 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
         ContentWarning.entries.map { it.name }.toSet(),
     )
 
+    fun applyContentWarningsToInstalled() = preferenceStore.getBoolean("apply_content_warnings_to_installed", true)
+
     fun themeMangaDetails() = preferenceStore.getBoolean(Keys.themeMangaDetails, true)
     fun themeMangaDetailsBackground() = preferenceStore.getBoolean(Keys.themeMangaDetailsBackground, false)
     fun groupedChapterCards() = preferenceStore.getBoolean(Keys.groupedChapterCards, false)
