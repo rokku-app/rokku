@@ -18,4 +18,5 @@ val migrations: ImmutableList<Migration> = persistentListOf(
     ThePurgeMigration(),
     CoverThemeStyleIndexMigration(),
     ContentWarningMigration(),
+    RepoBaseUrlMigration(),
 )
