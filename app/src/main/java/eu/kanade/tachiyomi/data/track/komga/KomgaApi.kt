@@ -7,32 +7,34 @@ import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
+import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import uy.kohesive.injekt.injectLazy
 
 const val READLIST_API = "/api/v1/readlists"
 
-class KomgaApi(private val client: OkHttpClient) {
+class KomgaApi {
 
     private val json: Json by injectLazy()
 
-    suspend fun getTrackSearch(url: String): TrackSearch =
+    suspend fun getTrackSearch(source: HttpSource, storedUrl: String): TrackSearch =
         withIOContext {
+            val client = source.client
             try {
+                val url = source.komgaUrl(storedUrl)
                 val track =
                     if (url.contains(READLIST_API)) {
-                        client.newCall(GET(url))
+                        client.newCall(GET(url, source.headers))
                             .awaitSuccess()
                             .parseAs<ReadListDto>()
                             .toTrack()
                     } else {
-                        client.newCall(GET(url))
+                        client.newCall(GET(url, source.headers))
                             .awaitSuccess()
                             .parseAs<SeriesDto>()
                             .toTrack()
@@ -48,6 +50,7 @@ class KomgaApi(private val client: OkHttpClient) {
                                         "/api/v2/series/",
                                     )
                                 }/read-progress/tachiyomi",
+                                source.headers,
                             ),
                         )
                         .awaitSuccess().let {
@@ -69,25 +72,30 @@ class KomgaApi(private val client: OkHttpClient) {
                     last_chapter_read = progress.lastReadContinuousNumberSort
                 }
             } catch (e: Exception) {
-                Logger.w(e) { "Could not get item: $url" }
+                Logger.w(e) { "Could not get item: $storedUrl" }
                 throw e
             }
         }
 
-    suspend fun updateProgress(track: Track): Track {
-        val payload = if (track.tracking_url.contains("/api/v1/series/")) {
+    suspend fun updateProgress(source: HttpSource, track: Track): Track {
+        val url = source.komgaUrl(track.tracking_url)
+        val payload = if (url.contains("/api/v1/series/")) {
             json.encodeToString(ReadProgressUpdateV2Dto(track.last_chapter_read))
         } else {
             json.encodeToString(ReadProgressUpdateDto(track.last_chapter_read.toInt()))
         }
-        client.newCall(
-            Request.Builder()
-                .url("${track.tracking_url.replace("/api/v1/series/", "/api/v2/series/")}/read-progress/tachiyomi")
-                .put(payload.toRequestBody("application/json".toMediaType()))
-                .build(),
-        )
-            .awaitSuccess()
-        return getTrackSearch(track.tracking_url).apply {
+        withIOContext {
+            source.client.newCall(
+                Request.Builder()
+                    .url("${url.replace("/api/v1/series/", "/api/v2/series/")}/read-progress/tachiyomi")
+                    .headers(source.headers)
+                    .put(payload.toRequestBody("application/json".toMediaType()))
+                    .build(),
+            )
+                .awaitSuccess()
+                .close()
+        }
+        return getTrackSearch(source, url).apply {
             id = track.id
             manga_id = track.manga_id
         }
@@ -103,3 +111,14 @@ class KomgaApi(private val client: OkHttpClient) {
         it.title = name
     }
 }
+
+/**
+ * Stored URLs are absolute, but the server address can change: keep the path from `/api/` and
+ * take the host from the source's current address.
+ */
+internal fun HttpSource.komgaUrl(url: String): String {
+    val path = url.komgaPath() ?: throw IllegalArgumentException("Not a Komga API URL: $url")
+    return baseUrl.trimEnd('/') + path
+}
+
+internal fun String.komgaPath(): String? = lastIndexOf("/api/").takeIf { it >= 0 }?.let { substring(it) }

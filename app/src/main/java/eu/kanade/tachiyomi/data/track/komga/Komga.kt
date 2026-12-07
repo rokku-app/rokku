@@ -9,10 +9,12 @@ import eu.kanade.tachiyomi.data.track.TrackService
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.data.track.updateNewTrackInfo
 import eu.kanade.tachiyomi.domain.manga.models.Manga
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import okhttp3.Dns
-import okhttp3.OkHttpClient
+import uy.kohesive.injekt.injectLazy
 import yokai.i18n.MR
 import yokai.util.lang.getString
 
@@ -24,12 +26,9 @@ class Komga(private val context: Context, id: Long) : TrackService(id), Enhanced
         const val COMPLETED = 3
     }
 
-    override val client: OkHttpClient =
-        networkService.client.newBuilder()
-            .dns(Dns.SYSTEM) // don't use DNS over HTTPS as it breaks IP addressing
-            .build()
+    private val sourceManager: SourceManager by injectLazy()
 
-    val api by lazy { KomgaApi(client) }
+    val api by lazy { KomgaApi() }
 
     override fun nameRes() = MR.strings.komga
 
@@ -71,12 +70,12 @@ class Komga(private val context: Context, id: Long) : TrackService(id), Enhanced
     override suspend fun add(track: Track): Track {
         track.status = READING
         updateNewTrackInfo(track)
-        return api.updateProgress(track)
+        return api.updateProgress(getSource(track), track)
     }
 
     override suspend fun update(track: Track, setToRead: Boolean): Track {
         updateTrackStatus(track, setToRead)
-        return api.updateProgress(track)
+        return api.updateProgress(getSource(track), track)
     }
 
     override suspend fun bind(track: Track): Track {
@@ -88,7 +87,7 @@ class Komga(private val context: Context, id: Long) : TrackService(id), Enhanced
     }
 
     override suspend fun refresh(track: Track): Track {
-        val remoteTrack = api.getTrackSearch(track.tracking_url)
+        val remoteTrack = api.getTrackSearch(getSource(track), track.tracking_url)
         track.copyPersonalFrom(remoteTrack)
         track.total_chapters = remoteTrack.total_chapters
         return track
@@ -109,8 +108,27 @@ class Komga(private val context: Context, id: Long) : TrackService(id), Enhanced
 
     override suspend fun match(manga: Manga): TrackSearch? =
         try {
-            api.getTrackSearch(manga.url)
+            api.getTrackSearch(getSource(manga.source), manga.url)
         } catch (e: Exception) {
             null
         }
+
+    override fun isTrackFrom(track: Track, manga: Manga, source: Source?): Boolean =
+        track.sync_id == id &&
+            track.tracking_url.komgaPath()?.let { it == manga.url.komgaPath() } == true &&
+            source?.let { accept(it) } == true
+
+    override fun migrateTrack(track: Track, manga: Manga, newSource: Source): Track? =
+        if (accept(newSource) && manga.url.komgaPath() != null) {
+            track.also { it.tracking_url = manga.url }
+        } else {
+            null
+        }
+
+    private suspend fun getSource(track: Track): HttpSource =
+        getSource(getManga.awaitById(track.manga_id)!!.source)
+
+    // Requests go through the source so they carry the extension's authentication
+    private fun getSource(sourceId: Long): HttpSource =
+        sourceManager.get(sourceId) as? HttpSource ?: throw Exception("Komga extension not installed")
 }
