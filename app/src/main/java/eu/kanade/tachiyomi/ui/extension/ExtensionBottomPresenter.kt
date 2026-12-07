@@ -14,6 +14,10 @@ import eu.kanade.tachiyomi.util.system.withUIContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
@@ -62,6 +66,15 @@ class ExtensionBottomPresenter : BaseMigrationPresenter<ExtensionBottomSheet>() 
             }
             val migrationJob = async { firstTimeMigration() }
             listOf(migrationJob, extensionJob).awaitAll()
+        }
+        presenterScope.launch {
+            // Extensions get loaded or unloaded when trust or content warning settings change
+            combine(extensionManager.installedExtensionsFlow, extensionManager.untrustedExtensionsFlow) { installed, untrusted ->
+                installed.map { it.pkgName }.toSet() to untrusted.map { it.pkgName }.toSet()
+            }
+                .distinctUntilChanged()
+                .drop(1)
+                .collectLatest { rebuildExtensions() }
         }
         presenterScope.launch {
             extensionManager.downloadSharedFlow
@@ -332,8 +345,6 @@ class ExtensionBottomPresenter : BaseMigrationPresenter<ExtensionBottomSheet>() 
     }
 
     fun trustExtension(pkgName: String, versionCode: Long, signatureHash: String) {
-        presenterScope.launch {
-            extensionManager.trust(pkgName, versionCode, signatureHash)
-        }
+        extensionManager.trust(pkgName, versionCode, signatureHash)
     }
 }

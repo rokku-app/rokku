@@ -43,7 +43,6 @@ class ExtensionRepoScreenModel : StateScreenModel<ExtensionRepoScreenModel.State
         screenModelScope.launchIO {
             getExtensionRepo.subscribeAll().collectLatest { repos ->
                 mutableState.update { State.Success(repos = repos.toImmutableList()) }
-                extensionManager.refreshTrust()
             }
         }
     }

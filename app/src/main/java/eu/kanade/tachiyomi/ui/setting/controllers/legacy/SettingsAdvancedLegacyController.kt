@@ -373,7 +373,6 @@ class SettingsAdvancedLegacyController : SettingsLegacyController() {
                         ?.setTitle(MR.strings.confirm_revoke_all_extensions)
                         ?.setPositiveButton(R.string.ok) { _, _ ->
                             trustExtension.revokeAll()
-                            activity?.toast(MR.strings.requires_app_restart)
                         }
                         ?.setNegativeButton(R.string.cancel, null)?.show()
                 }

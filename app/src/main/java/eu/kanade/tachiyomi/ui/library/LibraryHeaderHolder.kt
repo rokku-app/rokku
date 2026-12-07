@@ -191,7 +191,7 @@ class LibraryHeaderHolder(val view: View, val adapter: LibraryCategoryAdapter) :
                     it is LibraryMangaItem && it.header?.catId == item.catId
                 }
                 val totalCount = adapter.itemsPerCategory[item.catId] ?: 0
-                val searchText = adapter.getFilter(String::class.java)
+                val searchText = adapter.searchQuery
                 var countText = if (searchText.isNullOrBlank()) {
                     " ($totalCount)"
                 } else {

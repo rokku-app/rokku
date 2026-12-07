@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.fragment.app.FragmentActivity
 import androidx.preference.PreferenceScreen
 import androidx.preference.SwitchPreferenceCompat
 import dev.icerock.moko.resources.compose.stringResource
@@ -30,10 +31,12 @@ import eu.kanade.tachiyomi.ui.setting.preference
 import eu.kanade.tachiyomi.ui.setting.preferenceCategory
 import eu.kanade.tachiyomi.ui.setting.switchPreference
 import eu.kanade.tachiyomi.ui.source.searchhistory.clearSearchHistory
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.materialAlertDialog
 import eu.kanade.tachiyomi.util.view.setAction
 import eu.kanade.tachiyomi.util.view.snack
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
+import kotlinx.coroutines.launch
 import uy.kohesive.injekt.injectLazy
 import yokai.domain.base.BasePreferences.ExtensionInstaller
 import yokai.domain.source.SourcePreferences
@@ -151,7 +154,7 @@ class SettingsBrowseController : SettingsLegacyController() {
             pref.changesIn(viewScope) { enabled ->
                 summary = ContentWarning.entries
                     .filter { it.name in enabled }
-                    .joinToString { it.title() } + "\n" + context.getString(MR.strings.requires_app_restart)
+                    .joinToString { it.title() }
             }
 
             onClick {
@@ -166,12 +169,33 @@ class SettingsBrowseController : SettingsLegacyController() {
                         checked,
                     ) { _, which, isChecked -> checked[which] = isChecked }
                     .setPositiveButton(AR.string.ok) { _, _ ->
-                        pref.set(
-                            entries.filterIndexed { i, _ -> checked[i] }.map { it.name }.toSet() + ContentWarning.SAFE.name,
-                        )
+                        val newValue =
+                            entries.filterIndexed { i, _ -> checked[i] }.map { it.name }.toSet() + ContentWarning.SAFE.name
+                        viewScope.launch {
+                            if (newValue.all { it in current } ||
+                                (activity as FragmentActivity).authenticate(context.getString(MR.strings.pref_allowed_content_warnings))
+                            ) {
+                                pref.set(newValue)
+                            }
+                        }
                     }
                     .setNegativeButton(AR.string.cancel, null)
                     .show()
+            }
+        }
+        switchPreference {
+            bindTo(preferences.applyContentWarningsToInstalled())
+            titleRes = MR.strings.pref_apply_content_warnings_to_installed
+            summaryRes = MR.strings.pref_apply_content_warnings_to_installed_summary
+
+            onChange { newValue ->
+                if (newValue as Boolean) return@onChange true
+                viewScope.launch {
+                    if ((activity as FragmentActivity).authenticate(context.getString(MR.strings.pref_apply_content_warnings_to_installed))) {
+                        isChecked = false
+                    }
+                }
+                false
             }
         }
         infoPreference(MR.strings.does_not_prevent_unofficial_nsfw)

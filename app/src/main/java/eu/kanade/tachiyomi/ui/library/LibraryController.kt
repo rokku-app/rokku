@@ -1550,9 +1550,11 @@ open class LibraryController(
                 adapter.addScrollableHeader(searchItem)
             }
         } else if (this.query.isBlank() && adapter.scrollableHeaders.isNotEmpty()) {
-            adapter.removeAllScrollableHeaders()
+            // removeAllScrollableHeaders() notifies a removal at position 0 even when the filter
+            // already dropped the header from the list, which crashes the RecyclerView
+            adapter.scrollableHeaders.toList().forEach { adapter.removeScrollableHeader(it) }
         }
-        adapter.setFilter(query)
+        adapter.searchQuery = this.query.trim()
         if (presenter.currentLibraryItems.isEmpty()) return true
         viewScope.launchUI {
             adapter.performFilterAsync()

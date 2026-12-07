@@ -19,14 +19,17 @@ import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.extension.ExtensionIntallInfo
 import eu.kanade.tachiyomi.util.system.launchIO
-import eu.kanade.tachiyomi.util.system.launchNow
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.parcelize.Parcelize
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -117,14 +120,41 @@ class ExtensionManager(
     init {
         initExtensions()
         ExtensionInstallReceiver(InstallationListener()).register(context)
+
+        launchIO {
+            // Everything the load decision rests on can change while running, so decide again
+            merge(
+                trustExtension.changes(),
+                preferences.enabledContentWarnings().changes().distinctUntilChanged().drop(1).map {},
+                preferences.applyContentWarningsToInstalled().changes().distinctUntilChanged().drop(1).map {},
+            )
+                .collectLatest { reloadExtensions() }
+        }
     }
 
     /**
      * Loads and registers the installed extensions.
      */
     private fun initExtensions() {
-        val extensions = ExtensionLoader.loadExtensions(context)
+        setLoadedExtensions(ExtensionLoader.loadExtensions(context))
+    }
 
+    /**
+     * Judges every installed extension again, so one can move between loaded and not loaded in
+     * either direction. Extensions that still pass keep the instances they already had.
+     */
+    private suspend fun reloadExtensions() {
+        try {
+            val alreadyLoaded = installedExtensionsFlow.value.associateBy { it.pkgName }
+            setLoadedExtensions(ExtensionLoader.loadExtensionAsync(context, alreadyLoaded))
+            // Newly loaded extensions have no status derived from the repo index yet
+            updatedInstalledExtensionsStatuses(availableExtensionsFlow.value)
+        } catch (e: Exception) {
+            Logger.e(e) { "Failed to reload extensions" }
+        }
+    }
+
+    private fun setLoadedExtensions(extensions: List<LoadResult>) {
         _installedExtensionsFlow.value = extensions
             .filterIsInstance<LoadResult.Success>()
             .map { it.extension }
@@ -370,44 +400,18 @@ class ExtensionManager(
         installer.uninstallApk(pkgName)
     }
 
-    suspend fun refreshTrust() {
-        val nowTrustedExtensions = untrustedExtensionsFlow.value
-            .filter { trustExtension.isTrustedByRepo(listOf(it.signatureHash)) }
-        _untrustedExtensionsFlow.value -= nowTrustedExtensions
-
-        registerNewTrusted(nowTrustedExtensions)
-    }
-
     /**
-     * Adds the given extension to the list of trusted extensions. It also loads in background the
-     * now trusted extensions.
+     * Adds the given extension to the list of trusted extensions. Loading it is left to the reload
+     * triggered by the trust change.
      *
      * @param pkgName the package name of the extension
      * @param versionCode the version code of the extension
      * @param signatureHash the signature hash of the extension
      */
-    suspend fun trust(pkgName: String, versionCode: Long, signatureHash: String) {
-        val untrustedPkgName = untrustedExtensionsFlow.value.map { it.pkgName }.toSet()
-        if (pkgName !in untrustedPkgName) return
+    fun trust(pkgName: String, versionCode: Long, signatureHash: String) {
+        if (untrustedExtensionsFlow.value.none { it.pkgName == pkgName }) return
 
         trustExtension.trust(pkgName, versionCode, signatureHash)
-
-        val nowTrustedExtensions = untrustedExtensionsFlow.value
-            .filter { it.pkgName == pkgName && it.versionCode == versionCode }
-        _untrustedExtensionsFlow.value -= nowTrustedExtensions
-
-        registerNewTrusted(nowTrustedExtensions)
-    }
-
-    private suspend fun registerNewTrusted(nowTrustedExtensions: List<Extension.Untrusted>) {
-        launchNow {
-            nowTrustedExtensions
-                .map { extension ->
-                    async { ExtensionLoader.loadExtensionFromPkgName(context, extension.pkgName) }.await()
-                }
-                .filterIsInstance<LoadResult.Success>()
-                .forEach { registerNewExtension(it.extension) }
-        }
     }
 
     /**
