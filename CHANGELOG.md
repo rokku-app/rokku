@@ -34,6 +34,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed extensions disappearing after restoring a backup from a recent Mihon version (repos already affected are fixed when updating), and extension repos from Rokku backups not working when restored in Mihon
 - Fixed a crash when closing the library search after opening an entry from the results
 - Fixed the library search showing every entry when repeating the previous search
+- Fixed slow app start when extensions are installed both privately and on the device
 
 ## [1.8.1]
 

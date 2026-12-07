@@ -135,7 +135,10 @@ internal object ExtensionLoader {
             }
             ?.filter { isPackageAnExtension(it) }
             ?.map { ExtensionInfo(packageInfo = it, isShared = false) }
-            ?: emptySequence()
+            // Materialized once: the lookup below would otherwise parse every private APK again
+            // for each installed extension
+            ?.toList()
+            .orEmpty()
 
         return (sharedExtPkgs + privateExtPkgs)
             // Remove duplicates. Shared takes priority than private by default
