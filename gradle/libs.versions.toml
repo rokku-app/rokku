@@ -116,7 +116,7 @@ aboutlibraries-android = { id = "com.mikepenz.aboutlibraries.plugin.android", ve
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version = "3.0.8" }
 google-services = { id = "com.google.gms.google-services", version = "4.6.0" }
 gradle-versions = { id = "com.github.ben-manes.versions", version = "0.67.0" }
-kotlinter = { id = "org.jmailen.kotlinter", version = "5.7.0" }
+kotlinter = { id = "org.jmailen.kotlinter", version = "5.7.1" }
 moko = { id = "dev.icerock.mobile.multiplatform-resources", version.ref = "moko" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 
