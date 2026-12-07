@@ -450,7 +450,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             val fetchDetailsToo = preferences.refreshCoversToo().get()
             val mangaUpdate = source.getMangaUpdate(
                 manga = manga.manga.copy(),
-                chapters = emptyList(),
+                chapters = getChapter.awaitAll(manga.manga.id!!, false).sortedBy { it.source_order },
                 fetchDetails = fetchDetailsToo,
                 fetchChapters = true,
             )

@@ -604,7 +604,9 @@ class MangaDetailsPresenter(
         if (!fetchDetails && !fetchChapters) return
         withIOContext {
             val existingChapters = if (fetchChapters) {
-                getChapter.awaitAll(mangaId, false)
+                // Extensions that keep state in their chapters (e.g. an incremental fetch cache)
+                // read it from the source's first chapter
+                getChapter.awaitAll(mangaId, false).sortedBy { it.source_order }
             } else {
                 emptyList()
             }
