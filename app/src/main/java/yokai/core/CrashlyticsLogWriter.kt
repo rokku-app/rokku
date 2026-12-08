@@ -227,6 +227,14 @@ class CrashlyticsLogWriter : LogWriter() {
      * captcha in the WebView, a Spanish "log in through the WebView" prompt, a Portuguese "update
      * the Android System WebView" hint, a ToonDex build id missing from the site, and a Kotatsu
      * parser not finding a page image ("Image src not found at <url>").
+     *
+     * Also skips more extension messages that only reflect the site or the user's search: a
+     * search category or tag the site doesn't know ("No category \"x\" was found", "Unknown
+     * query: \"x\""), the site answering with a maintenance page where JSON was expected, a
+     * Russian "migrate this entry" prompt (same category as "Migrate this entry from "), the
+     * site's key or payload seeds missing from its page, a Spanish "page list not found" (same
+     * category as "Page list not found"), and a source answering HTTP 419 (an expired session or
+     * CSRF token on the site).
      */
     internal fun Throwable.isIgnoredForCrashlytics(): Boolean {
         var current: Throwable? = this
@@ -252,8 +260,8 @@ class CrashlyticsLogWriter : LogWriter() {
 
                 is HttpException -> if (
                     current.isAuthError || current.isServerError ||
-                    current.code == 400 || current.code == 404 || current.code == 405 || current.code == 410 || current.code == 429 ||
-                    current.code == 451
+                    current.code == 400 || current.code == 404 || current.code == 405 || current.code == 410 || current.code == 419 ||
+                    current.code == 429 || current.code == 451
                 ) {
                     return true
                 }
@@ -325,6 +333,7 @@ class CrashlyticsLogWriter : LogWriter() {
                     // token preference; decoding it back as HKOAuth fails the same way the
                     // EOF case above does.
                     current.message?.contains("JSON input: null") == true ||
+                    current.message?.contains("JSON input: Under maintenance") == true ||
                     // A multisrc theme (shared by several extensions) failing to decode a
                     // site's response into its own DTO - the site's API/markup changed.
                     current.message?.contains("eu.kanade.tachiyomi.multisrc.") == true ||
@@ -380,6 +389,9 @@ class CrashlyticsLogWriter : LogWriter() {
                 current.message == "Inicia sesión en WebView para leer este capítulo" ||
                 current.message == "Atualize o Android System WebView para ler este site" ||
                 current.message == "ToonDex buildId not found" ||
+                current.message == "Couldn't read the site's key, try again later" ||
+                current.message == "Failed to find payload seeds" ||
+                current.message == "No se encontró la lista de páginas" ||
                 // The full message is "<prefix>: <raw SQL query> - Can't find FULLTEXT index ...".
                 current.message?.endsWith("Can't find FULLTEXT index matching the column list") == true ||
                 // Extensions phrase this differently (e.g. "Refresh the chapter list."); match loosely.
@@ -408,6 +420,8 @@ class CrashlyticsLogWriter : LogWriter() {
             if (current.message?.matches(EXTENSION_ERROR_HTTP_STATUS) == true) return true
             if (current.message?.startsWith("Exception in CronetUrlRequest: net::ERR_") == true) return true
             if (current.message?.startsWith("Image src not found at ") == true) return true
+            if (current.message?.startsWith("URL серии изменился. Перенесите/мигрируйте с ") == true) return true
+            if (current.message?.matches(EXTENSION_UNKNOWN_SEARCH_TERM) == true) return true
             // A cover response whose Brotli body arrived corrupted from the source's server.
             if (current.javaClass.simpleName == "BrotliRuntimeException") return true
             if (current.message?.matches(CHAPTER_NOT_IN_LIST) == true) return true
@@ -444,6 +458,7 @@ class CrashlyticsLogWriter : LogWriter() {
         val EXTENSION_PAGE_HTTP_FAILURE = Regex("""Chapter page \d+ failed: HTTP \d{3}\b.*""")
         val EXTENSION_HTTP_ERROR = Regex("""HTTP error (5\d{2}|40[01345]|410|429|451)""")
         val EXTENSION_ERROR_HTTP_STATUS = Regex("""Error HTTP \d{3}""")
+        val EXTENSION_UNKNOWN_SEARCH_TERM = Regex("""(No category ".+" was found|Unknown query: ".+")""")
         val CHAPTER_NOT_IN_LIST = Regex("""Requested chapter of id \d+ not found in chapter list""")
 
         /** Matches "Error: manifest 428", an extension's IOException for a failed manifest request. */

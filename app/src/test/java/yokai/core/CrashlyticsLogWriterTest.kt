@@ -350,6 +350,27 @@ class CrashlyticsLogWriterTest {
         ignored(Exception("Image src not found")) shouldBe false
     }
 
+    @Test
+    fun `extension search and site state failures are ignored`() {
+        ignored(Exception("No category \"uncensored\" was found")) shouldBe true
+        ignored(Exception("No category was found")) shouldBe false
+        ignored(Exception("Unknown query: \"female:lolicon\"")) shouldBe true
+        ignored(Exception("Unknown query")) shouldBe false
+        ignored(
+            SerializationException(
+                "Unexpected JSON token at offset 0: Expected start of the object '{', but had 'U' instead at path: \$\n" +
+                    "JSON input: Under maintenance!",
+            ),
+        ) shouldBe true
+        ignored(
+            Exception("URL серии изменился. Перенесите/мигрируйте с HentaiLib на HentaiLib, чтобы список глав обновился."),
+        ) shouldBe true
+        ignored(Exception("Couldn't read the site's key, try again later")) shouldBe true
+        ignored(IllegalStateException("Failed to find payload seeds")) shouldBe true
+        ignored(IOException("No se encontró la lista de páginas")) shouldBe true
+        ignored(HttpException(419)) shouldBe true
+    }
+
     private class BrotliRuntimeException(message: String) : RuntimeException(message)
 
     @Test
