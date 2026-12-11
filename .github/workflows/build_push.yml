@@ -82,7 +82,7 @@ jobs:
           distro: temurin
 
       - name: Setup CHANGELOG parser
-        uses: taiki-e/install-action@428aa4fd0bbb74c3856442742304228afabc45f4 # parse-changelog
+        uses: taiki-e/install-action@9db574c3cac354b776cfa2b4951f400481226be3 # parse-changelog
 
       - name: Copy CI gradle.properties
         run: |
