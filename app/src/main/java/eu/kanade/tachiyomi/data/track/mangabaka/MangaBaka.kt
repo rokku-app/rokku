@@ -133,6 +133,7 @@ class MangaBaka(private val context: Context, id: Long) : TrackService(id) {
         return if (remoteTrack != null) {
             track.copyPersonalFrom(remoteTrack)
             track.title = remoteTrack.title
+            track.total_chapters = remoteTrack.total_chapters
             update(track)
         } else {
             add(track)
@@ -174,6 +175,7 @@ class MangaBaka(private val context: Context, id: Long) : TrackService(id) {
         val remoteTrack = api.findLibManga(track) ?: throw Exception("Could not find manga")
         track.copyPersonalFrom(remoteTrack)
         track.title = remoteTrack.title
+        track.total_chapters = remoteTrack.total_chapters
         return track
     }
 

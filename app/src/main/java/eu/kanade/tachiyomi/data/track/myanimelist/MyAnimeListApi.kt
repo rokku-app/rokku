@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.TrackPreferences
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALListItem
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALListItemStatus
@@ -20,6 +21,7 @@ import eu.kanade.tachiyomi.network.parseAs
 import eu.kanade.tachiyomi.util.PkceUtil
 import eu.kanade.tachiyomi.util.system.w
 import eu.kanade.tachiyomi.util.system.withIOContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.json.Json
@@ -39,15 +41,25 @@ class MyAnimeListApi(private val client: OkHttpClient, interceptor: MyAnimeListI
 
     suspend fun getAccessToken(authCode: String): MALOAuth {
         return withIOContext {
+            val codeVerifier = trackPreferences.malOAuthVerifier().get()
             val formBody: RequestBody = FormBody.Builder()
                 .add("client_id", CLIENT_ID)
                 .add("code", authCode)
                 .add("code_verifier", codeVerifier)
                 .add("grant_type", "authorization_code")
                 .build()
-            client.newCall(POST("$BASE_OAUTH_URL/token", body = formBody))
-                .awaitSuccess()
-                .parseAs()
+            val oauth = try {
+                client.newCall(POST("$BASE_OAUTH_URL/token", body = formBody))
+                    .awaitSuccess()
+                    .parseAs<MALOAuth>()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                trackPreferences.malOAuthVerifier().delete()
+                throw e
+            }
+            trackPreferences.malOAuthVerifier().delete()
+            oauth
         }
     }
 
@@ -249,7 +261,7 @@ class MyAnimeListApi(private val client: OkHttpClient, interceptor: MyAnimeListI
 
         private const val LIST_PAGINATION_AMOUNT = 250
 
-        private var codeVerifier: String = ""
+        private val trackPreferences: TrackPreferences by injectLazy()
 
         fun authUrl(): Uri = "$BASE_OAUTH_URL/authorize".toUri().buildUpon()
             .appendQueryParameter("client_id", CLIENT_ID)
@@ -279,8 +291,10 @@ class MyAnimeListApi(private val client: OkHttpClient, interceptor: MyAnimeListI
             return POST("$BASE_OAUTH_URL/token", body = formBody, headers = headers)
         }
 
+        // The verifier must survive process death while the user is in the browser.
         private fun getPkceChallengeCode(): String {
-            codeVerifier = PkceUtil.generateCodeVerifier()
+            val codeVerifier = PkceUtil.generateCodeVerifier()
+            trackPreferences.malOAuthVerifier().set(codeVerifier)
             return codeVerifier
         }
     }

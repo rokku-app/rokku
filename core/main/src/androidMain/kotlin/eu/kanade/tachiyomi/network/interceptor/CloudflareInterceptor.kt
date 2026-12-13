@@ -107,7 +107,6 @@ class CloudflareInterceptor(
 
         var challengeFound = false
         var cloudflareBypassed = false
-        var isWebViewOutdated = false
         var isRenderProcessGone = false
 
         val origRequestUrl = originalRequest.url.toString()
@@ -174,8 +173,8 @@ class CloudflareInterceptor(
 
         executor.execute {
             // Only destroy can be called on a WebView whose renderer is gone
-            if (!cloudflareBypassed && !isRenderProcessGone) {
-                isWebViewOutdated = webview?.isOutdated() == true
+            if (!cloudflareBypassed && !isRenderProcessGone && webview?.isOutdated() == true) {
+                context.toast(MR.strings.please_update_webview, Toast.LENGTH_LONG)
             }
 
             webview?.run {
@@ -186,11 +185,6 @@ class CloudflareInterceptor(
 
         // Throw exception if we failed to bypass Cloudflare
         if (!cloudflareBypassed) {
-            // Prompt user to update WebView if it seems too outdated
-            if (isWebViewOutdated) {
-                context.toast(MR.strings.please_update_webview, Toast.LENGTH_LONG)
-            }
-
             throw CloudflareBypassException()
         }
     }

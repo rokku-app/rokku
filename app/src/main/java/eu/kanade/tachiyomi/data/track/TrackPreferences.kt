@@ -40,6 +40,8 @@ class TrackPreferences(
 
     fun mangabakaOAuthState() = preferenceStore.getString(Preference.privateKey("mangabaka_oauth_state"), "")
 
+    fun malOAuthVerifier() = preferenceStore.getString(Preference.privateKey("mal_oauth_verifier"), "")
+
     fun kitsuScoreType() = preferenceStore.getString("kitsu_score_type", Kitsu.RATING_ADVANCED)
 
     fun autoUpdateTrack() = preferenceStore.getBoolean("pref_auto_update_manga_sync_key", true)

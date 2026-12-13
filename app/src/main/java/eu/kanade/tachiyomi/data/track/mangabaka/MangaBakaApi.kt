@@ -116,6 +116,7 @@ class MangaBakaApi(
                     media_id = track.media_id
                     title = additionalData.chooseBestTitle()
                     status = userData.getStatus()
+                    total_chapters = additionalData.finalChapter
                     score = userData.rating?.toFloat() ?: 0f
                     started_reading_date = parseIsoDate(userData.startDate)
                     finished_reading_date = parseIsoDate(userData.finishDate)
@@ -196,6 +197,7 @@ class MangaBakaApi(
             tracking_url = "$BASE_URL/${item.id}"
             start_date = item.published.startDate.orEmpty()
             publishing_status = item.status
+            total_chapters = item.finalChapter
             publishing_type = item.type.replaceFirstChar { c ->
                 if (c.isLowerCase()) c.titlecase(Locale.getDefault()) else c.toString()
             }

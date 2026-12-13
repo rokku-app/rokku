@@ -16,6 +16,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added "Also apply to installed extensions" (Settings > Browse): when off, extensions you already installed keep loading regardless of their content warning
 - Changing allowed content warnings, trusting an extension, revoking trust or adding/removing a repo now takes effect right away, without restarting the app
 - Exported crash logs are now also saved in the logs folder of the storage location
+- MangaBaka now shows the total number of chapters for completed and cancelled series
 
 ### Fixes
 - Fixed Suggestions always being empty for entries from sources with "hentai" or "adult" in their name, such as NHentai
@@ -44,6 +45,13 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed an extension error crashing the app or stopping the whole library update, instead of showing that source or entry as failed
 - Fixed Komga, Kavita and Suwayomi tracking not being offered for entries from recent builds of their extensions
 - Fixed Kavita tracking crashing or staying logged out when one of its sources is missing or can't log in
+- Fixed MyAnimeList login failing when the app was closed in the background while logging in on the browser
+- Fixed two backups made within the same minute not following the usual file name
+- Fixed MangaUpdates entries on the wish list showing chapter 1 as read
+- Fixed MyAnimeList search failing when an entry has no medium cover
+- Fixed reading some archives (CBZ and others) returning damaged data
+- Fixed the outdated WebView warning not showing after a failed Cloudflare check
+- Fixed source headers not being sent in WebView when the link's host differs only in letter case
 
 ## [1.8.1]
 

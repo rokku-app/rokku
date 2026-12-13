@@ -164,7 +164,7 @@ fun WebViewScreenContent(
                 if (url.startsWith("http") || url.startsWith("https")) {
                     if (url != view?.url) {
                         // Source headers are only meant for the source itself
-                        if (request?.url?.host != headersHost) return false
+                        if (!request?.url?.host.equals(headersHost, ignoreCase = true)) return false
                         view?.loadUrl(url, headers)
                         return true
                     }
