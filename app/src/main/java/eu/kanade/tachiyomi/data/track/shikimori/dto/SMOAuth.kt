@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.track.shikimori.dto
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -9,8 +10,10 @@ data class SMOAuth(
     val accessToken: String,
     @SerialName("token_type")
     val tokenType: String,
+    // Shikimori stopped sending created_at; encode the fallback so stored tokens keep it.
     @SerialName("created_at")
-    val createdAt: Long,
+    @EncodeDefault
+    val createdAt: Long = System.currentTimeMillis() / 1000,
     @SerialName("expires_in")
     val expiresIn: Long,
     @SerialName("refresh_token")

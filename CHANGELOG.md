@@ -40,6 +40,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed reading history being lost when a source republishes chapters under new links
 - Fixed Kitsu updates failing with too many requests on large libraries
 - Fixed Komga tracking for servers that require login or whose address changed
+- Fixed logging in to Shikimori
 
 ## [1.8.1]
 
