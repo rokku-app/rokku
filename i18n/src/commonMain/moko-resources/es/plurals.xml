@@ -123,4 +123,12 @@
         <item quantity="many">%d tipos de series</item>
         <item quantity="other">%d tipos de series</item>
     </plurals>
+    <plurals name="days_plural">
+        <item quantity="one">%d día</item>
+        <item quantity="many">%d días</item>
+    </plurals>
+    <plurals name="missing_chapters_count">
+        <item quantity="one">Falta %1$d capítulo</item>
+        <item quantity="many">Faltan %1$d capítulos</item>
+    </plurals>
 </resources>
