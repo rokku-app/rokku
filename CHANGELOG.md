@@ -41,6 +41,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed Kitsu updates failing with too many requests on large libraries
 - Fixed Komga tracking for servers that require login or whose address changed
 - Fixed logging in to Shikimori
+- Fixed an extension error crashing the app or stopping the whole library update, instead of showing that source or entry as failed
 
 ## [1.8.1]
 

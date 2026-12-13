@@ -351,7 +351,9 @@ class MangaDetailsPresenter(
                     relatedMangaItem.mangas = results.toList()
                     withUIContext { view?.updateRelatedManga() }
                 }
-            } catch (e: Exception) {
+            } catch (e: OutOfMemoryError) {
+                throw e
+            } catch (e: Throwable) {
                 errors.add(e)
             } finally {
                 if (errors.isNotEmpty()) {
@@ -625,7 +627,9 @@ class MangaDetailsPresenter(
                     return@withIOContext
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: OutOfMemoryError) {
+                    throw e
+                } catch (_: Throwable) {
                     // Fall through.
                 }
             }
@@ -641,7 +645,9 @@ class MangaDetailsPresenter(
                     applyMangaDetailsUpdate(networkManga)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (e: OutOfMemoryError) {
+                    throw e
+                } catch (e: Throwable) {
                     if (e !is HttpException || e.code != 103) {
                         withUIContext {
                             view?.showError(trimException(e))
@@ -661,7 +667,9 @@ class MangaDetailsPresenter(
                     applyChapterListUpdate(networkChapters, manualFetch)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (e: OutOfMemoryError) {
+                    throw e
+                } catch (e: Throwable) {
                     withUIContext {
                         view?.showError(trimException(e))
                     }
@@ -745,7 +753,7 @@ class MangaDetailsPresenter(
         }
     }
 
-    private fun trimException(e: java.lang.Exception): String {
+    private fun trimException(e: Throwable): String {
         return (
             if (e !is SourceNotFoundException &&
                 e.message?.contains(": ") == true

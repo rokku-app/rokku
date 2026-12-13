@@ -176,7 +176,9 @@ open class BrowseSourcePresenter(
                 // it must not crash the app - just stop polling.
                 val newFilters = try {
                     source.getFilterList()
-                } catch (e: Exception) {
+                } catch (e: OutOfMemoryError) {
+                    throw e
+                } catch (e: Throwable) {
                     Logger.e(e) { "Failed to poll filter updates for ${source.name}" }
                     return@launchIO
                 }
@@ -373,7 +375,9 @@ open class BrowseSourcePresenter(
             manga.copyFrom(networkManga)
             manga.initialized = true
             updateManga.await(manga.toMangaUpdate())
-        } catch (e: Exception) {
+        } catch (e: OutOfMemoryError) {
+            throw e
+        } catch (e: Throwable) {
             Logger.e(e) { "Something went wrong while trying to initialize manga" }
         }
         return manga

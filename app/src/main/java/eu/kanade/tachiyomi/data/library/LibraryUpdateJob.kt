@@ -497,9 +497,11 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             }
 
             return@coroutineScope hasDownloads
-        } catch (e: Exception) {
+        } catch (e: OutOfMemoryError) {
+            throw e
+        } catch (e: Throwable) {
             if (e !is CancellationException) {
-                failedUpdates[manga.manga] = e.message
+                failedUpdates[manga.manga] = e.message ?: e::class.simpleName
                 Logger.e { "Failed updating: ${manga.manga.title}: $e" }
             }
             return@coroutineScope false

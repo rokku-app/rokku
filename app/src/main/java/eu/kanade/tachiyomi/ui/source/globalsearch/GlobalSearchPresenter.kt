@@ -227,7 +227,9 @@ open class GlobalSearchPresenter(
                         }
                         val mangas = try {
                             source.getSearchManga(1, query, source.getFilterList())
-                        } catch (error: Exception) {
+                        } catch (e: OutOfMemoryError) {
+                            throw e
+                        } catch (error: Throwable) {
                             MangasPage(emptyList(), false)
                         }
                             .mangas.take(10)
@@ -355,7 +357,9 @@ open class GlobalSearchPresenter(
                 // the normal single-result-search shortcut below, so MangaDetailsController's own
                 // presenter does the full fetch (including chapters) when it opens.
                 withUIContext { view?.openMangaFromUrl(manga) }
-            } catch (e: Exception) {
+            } catch (e: OutOfMemoryError) {
+                throw e
+            } catch (e: Throwable) {
                 withUIContext { view?.onUrlSearchFailed(query) }
             }
         }
@@ -388,7 +392,9 @@ open class GlobalSearchPresenter(
                             withUIContext {
                                 view?.onMangaInitialized(source as CatalogueSource, manga)
                             }
-                        } catch (e: Exception) {
+                        } catch (e: OutOfMemoryError) {
+                            throw e
+                        } catch (e: Throwable) {
                             withUIContext {
                                 view?.onMangaInitialized(source as CatalogueSource, it)
                             }
