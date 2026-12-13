@@ -42,6 +42,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed Komga tracking for servers that require login or whose address changed
 - Fixed logging in to Shikimori
 - Fixed an extension error crashing the app or stopping the whole library update, instead of showing that source or entry as failed
+- Fixed Komga, Kavita and Suwayomi tracking not being offered for entries from recent builds of their extensions
+- Fixed Kavita tracking crashing or staying logged out when one of its sources is missing or can't log in
 
 ## [1.8.1]
 
