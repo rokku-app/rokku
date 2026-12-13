@@ -1264,9 +1264,7 @@
     <string name="pref_discord_custom_title">Título personalizado</string>
     <string name="pref_discord_custom_title_summary">Título que será exibido no Discord</string>
     <string name="pref_discord_upload_local_covers">Enviar capas locais/personalizadas</string>
-    <plurals name="pref_discord_upload_local_covers_summary">
-        <item quantity="one">Para mangás com capas locais/personalizadas, envia a imagem a um serviço externo para que ela possa aparecer no Discord</item>
-    </plurals>
+    <string name="pref_discord_upload_local_covers_summary">Para mangás com capas locais/personalizadas, envia a imagem a um serviço externo para que ela possa aparecer no Discord</string>
     <string name="show_chapters_titles_title">Mostrar títulos dos capítulos</string>
     <string name="show_chapters_titles_subtitle">Mostra o título do capítulo que você está lendo</string>
     <string name="pref_discord_show_progress">Mostrar progresso</string>
@@ -1275,9 +1273,7 @@
     <string name="pref_discord_progress_pages">Páginas do capítulo</string>
     <string name="pref_discord_progress_chapters">Capítulo atual e total de capítulos</string>
     <string name="pref_discord_buttons">Botões do Rich Presence</string>
-    <plurals name="pref_discord_buttons_summary">
-        <item quantity="one">Botões que aparecem no Rich Presence</item>
-    </plurals>
+    <string name="pref_discord_buttons_summary">Botões que aparecem no Rich Presence</string>
     <string name="pref_discord_button_manga">Ver mangá/capítulo</string>
     <string name="pref_apply_content_warnings_to_installed">Aplicar também às extensões instaladas</string>
     <string name="pref_apply_content_warnings_to_installed_summary">Quando desativado, as extensões que você já instalou continuam sendo carregadas e atualizadas, independentemente do aviso de conteúdo delas</string>

@@ -68,9 +68,7 @@
     <string name="pref_discord_custom_title">Custom Title</string>
     <string name="pref_discord_custom_title_summary">Custom title that will be displayed on Discord</string>
     <string name="pref_discord_upload_local_covers">Upload local/custom covers</string>
-    <plurals name="pref_discord_upload_local_covers_summary">
-        <item quantity="one">Mangas with local/custom covers, upload the image to an external host so it can be shown on Discord</item>
-    </plurals>
+    <string name="pref_discord_upload_local_covers_summary">Mangas with local/custom covers, upload the image to an external host so it can be shown on Discord</string>
     <string name="show_chapters_titles_title">Show Chapters Titles</string>
     <string name="show_chapters_titles_subtitle">Show the title of the chapter you are reading</string>
     <string name="pref_discord_show_progress">Show Progress</string>
@@ -79,9 +77,7 @@
     <string name="pref_discord_progress_pages">Chapter page progress</string>
     <string name="pref_discord_progress_chapters">Current chapter and total</string>
     <string name="pref_discord_buttons">RPC Buttons</string>
-    <plurals name="pref_discord_buttons_summary">
-        <item quantity="one">The buttons to show on the RPC</item>
-    </plurals>
+    <string name="pref_discord_buttons_summary">The buttons to show on the RPC</string>
     <string name="pref_discord_button_manga">View Manga/Chapter</string>
     <!-- Manga Type -->
     <string name="manga">Manga</string>

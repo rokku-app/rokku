@@ -1145,9 +1145,7 @@
     <string name="pref_discord_custom_title">Título personalizado</string>
     <string name="pref_discord_custom_title_summary">Título personalizado que se mostrará en Discord</string>
     <string name="pref_discord_upload_local_covers">Subir portadas locales o personalizadas</string>
-    <plurals name="pref_discord_upload_local_covers_summary">
-        <item quantity="one">Para mangas con portadas locales o personalizadas, sube la imagen a un servidor externo para que pueda visualizarse en Discord</item>
-    </plurals>
+    <string name="pref_discord_upload_local_covers_summary">Para mangas con portadas locales o personalizadas, sube la imagen a un servidor externo para que pueda visualizarse en Discord</string>
     <string name="show_chapters_titles_title">Mostrar títulos de los capítulos</string>
     <string name="show_chapters_titles_subtitle">Muestra el título del capítulo que estás leyendo</string>
     <string name="pref_discord_show_progress">Mostrar progreso</string>
@@ -1156,9 +1154,7 @@
     <string name="pref_discord_progress_pages">Progreso de la página del capítulo</string>
     <string name="pref_discord_progress_chapters">Capítulo actual y total</string>
     <string name="pref_discord_buttons">Botones RPC</string>
-    <plurals name="pref_discord_buttons_summary">
-        <item quantity="one">Los botones que se mostrarán en el RPC</item>
-    </plurals>
+    <string name="pref_discord_buttons_summary">Los botones que se mostrarán en el RPC</string>
     <string name="pref_discord_button_manga">Ver manga/capítulo</string>
     <string name="no_categories">No tienes categorías</string>
     <string name="skip_this_version">Omitir esta versión</string>
