@@ -121,8 +121,8 @@
         <item quantity="other">Faltando %1$d capítulos</item>
     </plurals>
     <plurals name="days_plural">
-        <item quantity="one">%d Dia</item>
-        <item quantity="many">%d Dias</item>
-        <item quantity="other">%d Dias</item>
+        <item quantity="one">%d dia</item>
+        <item quantity="many">%d dias</item>
+        <item quantity="other">%d dias</item>
     </plurals>
 </resources>
