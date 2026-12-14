@@ -70,6 +70,7 @@ import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellableIO
 import eu.kanade.tachiyomi.util.system.launchNow
 import eu.kanade.tachiyomi.util.system.launchUI
+import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.w
 import eu.kanade.tachiyomi.util.system.withIOContext
 import eu.kanade.tachiyomi.util.system.withUIContext
@@ -118,6 +119,7 @@ import yokai.util.lang.getString
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.util.Locale
 
@@ -1169,7 +1171,25 @@ class MangaDetailsPresenter(
         return tags.toTypedArray()
     }
 
-    fun editCoverWithStream(uri: Uri): Boolean {
+    fun editCoverWithStream(uri: Uri) {
+        presenterScope.launchNonCancellableIO {
+            val updated = try {
+                saveCustomCover(uri)
+            } catch (e: IOException) {
+                Logger.e(e) { "Failed to update cover" }
+                withUIContext { view?.view?.context?.toast(MR.strings.failed_to_update_cover) }
+                false
+            }
+            if (!updated) return@launchNonCancellableIO
+            manga.updateCoverLastModified()
+            withUIContext {
+                view?.setPaletteColor()
+                view?.updateHeader()
+            }
+        }
+    }
+
+    private fun saveCustomCover(uri: Uri): Boolean {
         val inputStream = try {
             downloadManager.context.contentResolver.openInputStream(uri)
         } catch (e: FileNotFoundException) {
@@ -1181,20 +1201,12 @@ class MangaDetailsPresenter(
             Logger.e(e) { "Failed to open cover stream" }
             null
         } ?: return false
-        if (manga.isLocal()) {
-            LocalSource.updateCover(manga, inputStream)
-            presenterScope.launchNonCancellableIO { manga.updateCoverLastModified() }
-            view?.setPaletteColor()
-            return true
+        when {
+            manga.isLocal() -> LocalSource.updateCover(manga, inputStream)
+            manga.favorite -> coverCache.setCustomCoverToCache(manga, inputStream)
+            else -> return false
         }
-
-        if (manga.favorite) {
-            coverCache.setCustomCoverToCache(manga, inputStream)
-            presenterScope.launchNonCancellableIO { manga.updateCoverLastModified() }
-            view?.setPaletteColor()
-            return true
-        }
-        return false
+        return true
     }
 
     fun shareCover(): Uri? {
