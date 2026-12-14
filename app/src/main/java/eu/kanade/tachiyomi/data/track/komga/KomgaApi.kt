@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -72,7 +73,7 @@ class KomgaApi {
                     last_chapter_read = progress.lastReadContinuousNumberSort
                 }
             } catch (e: Exception) {
-                Logger.w(e) { "Could not get item: $storedUrl" }
+                Logger.w(e) { "Could not get item: ${storedUrl.toHttpUrlOrNull()?.encodedPath}" }
                 throw e
             }
         }

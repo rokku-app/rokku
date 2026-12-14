@@ -351,7 +351,7 @@ internal object ExtensionLoader {
         if (preferences.applyContentWarningsToInstalled().get() &&
             warning.name !in preferences.enabledContentWarnings().get()
         ) {
-            Logger.w { "Extension $pkgName not allowed ($warning)" }
+            Logger.w { "Extension not allowed ($warning)" }
             return LoadResult.Error
         }
 

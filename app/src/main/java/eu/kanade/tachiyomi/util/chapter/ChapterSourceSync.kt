@@ -320,7 +320,7 @@ suspend fun updateFetchInterval(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Logger.w(e) { "Failed to update the fetch interval of ${manga.title}" }
+        Logger.w(e) { "Failed to update the fetch interval of mangaId=${manga.id}" }
     }
 }
 
@@ -370,7 +370,7 @@ private suspend fun computeFetchInterval(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Logger.w(e) { "Failed to work out the fetch interval of ${manga.title}" }
+        Logger.w(e) { "Failed to work out the fetch interval of mangaId=${manga.id}" }
         null
     }
 }
@@ -430,6 +430,6 @@ suspend fun fetchAndApplyMangaUpdateOnAdd(
             syncChaptersWithSource(update.chapters, manga, source)
         }
     } catch (e: Exception) {
-        Logger.w(e) { "Failed to fetch metadata/chapters on add for ${manga.title}" }
+        Logger.w(e) { "Failed to fetch metadata/chapters on add for mangaId=${manga.id} source=${source.id}" }
     }
 }

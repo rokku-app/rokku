@@ -142,7 +142,7 @@ class LocalSource(private val context: Context) : CatalogueSource, UnmeteredSour
                 val date = LocalDate.parse("$year-$month-$day")
                 chapter.date_upload = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             } catch (e: DateTimeException) {
-                Logger.e(e) { "Unable to parse ComicInfo date for ${chapter.name}" }
+                Logger.e(e) { "Unable to parse ComicInfo date" }
             }
         }
 

@@ -63,6 +63,7 @@ import eu.kanade.tachiyomi.util.system.setUserAgent
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import yokai.i18n.MR
 import yokai.presentation.component.AppBar
 import yokai.presentation.component.AppBarActions
@@ -175,7 +176,7 @@ fun WebViewScreenContent(
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 // Not handling it kills the app along with the page
-                Logger.e { "WebView renderer gone: crashed=${detail.didCrash()}, url=$currentUrl" }
+                Logger.e { "WebView renderer gone: crashed=${detail.didCrash()}, host=${currentUrl.toHttpUrlOrNull()?.host}" }
                 view.context.toast(MR.strings.information_webview_crashed, Toast.LENGTH_LONG)
                 onNavigateUp()
                 return true

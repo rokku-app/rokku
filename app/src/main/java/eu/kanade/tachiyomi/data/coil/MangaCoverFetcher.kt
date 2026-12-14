@@ -55,7 +55,7 @@ class MangaCoverFetcher(
         try {
             return fetchInternal()
         } catch (e: Exception) {
-            Logger.e(e) { "MangaCoverFetcher failed for mangaId=$mangaId url=$url isInLibrary=$isInLibrary" }
+            Logger.e(e) { "MangaCoverFetcher failed for mangaId=$mangaId urlScheme=${url?.substringBefore("://", "none")} isInLibrary=$isInLibrary" }
             throw e
         }
     }

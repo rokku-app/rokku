@@ -37,7 +37,10 @@ class LibraryMangaImageTarget(
     override fun onError(error: Image?) {
         progress?.isVisible = false
         super.onError(error)
-        Logger.w { "LibraryMangaImageTarget onError for mangaId=${libraryManga.id} title=${libraryManga.title} thumbnail_url=${libraryManga.thumbnail_url}" }
+        Logger.w {
+            "LibraryMangaImageTarget onError for mangaId=${libraryManga.id} source=${libraryManga.source} " +
+                "thumbnailScheme=${libraryManga.thumbnail_url?.substringBefore("://", "none")}"
+        }
         checkForCorruptedCover(libraryManga)
     }
 }
