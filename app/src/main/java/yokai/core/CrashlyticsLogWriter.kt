@@ -306,7 +306,9 @@ class CrashlyticsLogWriter : LogWriter() {
                     current.message?.startsWith("unexpected end of stream on ") == true ||
                     current.message?.matches(HTTP_STATUS_MESSAGE) == true ||
                     current.message?.matches(EXTENSION_HTTP_HINT) == true ||
-                    current.message?.matches(EXTENSION_MANIFEST_ERROR) == true
+                    current.message?.matches(EXTENSION_MANIFEST_ERROR) == true ||
+                    // An extension forwarding the WebView's own net error (connection lost or switched mid-load).
+                    current.message?.matches(WEBVIEW_NET_ERROR) == true
                 ) {
                     return true
                 }
@@ -314,6 +316,8 @@ class CrashlyticsLogWriter : LogWriter() {
                 is IllegalStateException -> if (
                     current.message == "Invalid image" ||
                     current.message == "No cover specified" ||
+                    // BitmapRegionDecoder returned null for a page it could not decode; the unsplit page is kept.
+                    current.message == "Could not decode split image region" ||
                     current.message == "Failed to read the page list" ||
                     current.message == "getMangaUpdate must not be called concurrently for same manga" ||
                     current.message?.startsWith("Calls to setForegroundAsync() must complete before") == true
@@ -338,7 +342,9 @@ class CrashlyticsLogWriter : LogWriter() {
                     // site's response into its own DTO - the site's API/markup changed.
                     current.message?.contains("eu.kanade.tachiyomi.multisrc.") == true ||
                     // Same for a single extension's own DTO.
-                    current.message?.contains("serial name 'eu.kanade.tachiyomi.extension.") == true
+                    current.message?.contains("serial name 'eu.kanade.tachiyomi.extension.") == true ||
+                    // A minified extension's DTO rejecting a null list from the site's API.
+                    current.message?.contains("at path: \$.data.comicInfo.items") == true
                 ) {
                     return true
                 }
@@ -392,6 +398,7 @@ class CrashlyticsLogWriter : LogWriter() {
                 current.message == "Couldn't read the site's key, try again later" ||
                 current.message == "Failed to find payload seeds" ||
                 current.message == "No se encontró la lista de páginas" ||
+                current.message == "Эта глава платная. Используйте сайт, чтобы купить и прочитать ее." ||
                 // The full message is "<prefix>: <raw SQL query> - Can't find FULLTEXT index ...".
                 current.message?.endsWith("Can't find FULLTEXT index matching the column list") == true ||
                 // Extensions phrase this differently (e.g. "Refresh the chapter list."); match loosely.
@@ -422,6 +429,9 @@ class CrashlyticsLogWriter : LogWriter() {
             if (current.message?.startsWith("Image src not found at ") == true) return true
             if (current.message?.startsWith("URL серии изменился. Перенесите/мигрируйте с ") == true) return true
             if (current.message?.matches(EXTENSION_UNKNOWN_SEARCH_TERM) == true) return true
+            if (current.message?.matches(EXTENSION_RATE_LIMIT) == true) return true
+            // The user hasn't installed (or trusted) the Keiyoushi Runtime extension some sources need.
+            if (current.message?.startsWith("Keiyoushi Runtime isn't installed or didn't load") == true) return true
             // A cover response whose Brotli body arrived corrupted from the source's server.
             if (current.javaClass.simpleName == "BrotliRuntimeException") return true
             if (current.message?.matches(CHAPTER_NOT_IN_LIST) == true) return true
@@ -459,6 +469,8 @@ class CrashlyticsLogWriter : LogWriter() {
         val EXTENSION_HTTP_ERROR = Regex("""HTTP error (5\d{2}|40[01345]|410|429|451)""")
         val EXTENSION_ERROR_HTTP_STATUS = Regex("""Error HTTP \d{3}""")
         val EXTENSION_UNKNOWN_SEARCH_TERM = Regex("""(No category ".+" was found|Unknown query: ".+")""")
+        val EXTENSION_RATE_LIMIT = Regex("""Too many requests, please try again in \d+ seconds?\.""")
+        val WEBVIEW_NET_ERROR = Regex("""net::ERR_[A-Z_]+""")
         val CHAPTER_NOT_IN_LIST = Regex("""Requested chapter of id \d+ not found in chapter list""")
 
         /** Matches "Error: manifest 428", an extension's IOException for a failed manifest request. */

@@ -374,6 +374,27 @@ class CrashlyticsLogWriterTest {
     private class BrotliRuntimeException(message: String) : RuntimeException(message)
 
     @Test
+    fun `extension rate limits, paid chapters and webview net errors are ignored`() {
+        ignored(Exception("Too many requests, please try again in 3 seconds.")) shouldBe true
+        ignored(Exception("Too many requests")) shouldBe false
+        ignored(Exception("Эта глава платная. Используйте сайт, чтобы купить и прочитать ее.")) shouldBe true
+        ignored(IOException("net::ERR_NETWORK_CHANGED")) shouldBe true
+        ignored(IOException("net::ERR_NETWORK_CHANGED: extra")) shouldBe false
+        ignored(
+            SerializationException(
+                "Unexpected JSON token at offset 116: Expected start of the array '[', but had 'n' instead " +
+                    "at path: \$.data.comicInfo.items",
+            ),
+        ) shouldBe true
+        ignored(IllegalStateException("Could not decode split image region")) shouldBe true
+        ignored(
+            Exception(
+                "Keiyoushi Runtime isn't installed or didn't load. Install it from https://keiyoushi.github.io/runtime",
+            ),
+        ) shouldBe true
+    }
+
+    @Test
     fun `real bugs are still reported`() {
         ignored(IOException("write failed: ENOSPC (No space left on device)")) shouldBe false
         ignored(IllegalStateException("ViewModel was cleared")) shouldBe false

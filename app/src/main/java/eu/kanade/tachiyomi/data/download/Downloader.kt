@@ -360,7 +360,7 @@ class Downloader(
 
         try {
             val tmpDir = mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX)
-                ?: throw Exception(context.getString(MR.strings.couldnt_create_download_dir))
+                ?: throw InvalidDownloadLocationException(context.getString(MR.strings.couldnt_create_download_dir))
 
             // If the page list already exists, start from the file
             val pageList = download.pages ?: run {
