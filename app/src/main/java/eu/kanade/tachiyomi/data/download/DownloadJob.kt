@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.extension.ExtensionUpdateJob
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isOnline
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
@@ -50,7 +51,9 @@ class DownloadJob(val context: Context, workerParams: WorkerParameters) : Corout
         }
     }
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = logBackgroundJob("Download job") { runDownloads() }
+
+    private suspend fun runDownloads(): Result {
         tryToSetForeground()
 
         var networkCheck = checkConnectivity()

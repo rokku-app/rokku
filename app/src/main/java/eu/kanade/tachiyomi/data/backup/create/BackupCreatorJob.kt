@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.e
 import eu.kanade.tachiyomi.util.system.localeContext
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.workManager
@@ -37,7 +38,10 @@ class BackupCreatorJob(private val context: Context, workerParams: WorkerParamet
 
     private val notifier = BackupNotifier(context.localeContext)
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result =
+        logBackgroundJob("Backup", "auto=${inputData.getBoolean(IS_AUTO_BACKUP_KEY, true)}") { createBackup() }
+
+    private suspend fun createBackup(): Result {
         val isAutoBackup = inputData.getBoolean(IS_AUTO_BACKUP_KEY, true)
 
         if (isAutoBackup && BackupRestoreJob.isRunning(context)) return Result.retry()

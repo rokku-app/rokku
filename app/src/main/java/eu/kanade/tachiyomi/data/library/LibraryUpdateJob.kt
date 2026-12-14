@@ -57,6 +57,7 @@ import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.e
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.localeContext
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CoroutineScope
@@ -153,7 +154,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
 
     override suspend fun doWork(): Result {
         try {
-            return performWork()
+            return logBackgroundJob("Library update", "auto=${tags.contains(WORK_NAME_AUTO)}") { performWork() }
         } finally {
             // A custom time-of-day schedule is a self-rescheduling chain of OneTimeWorkRequests
             // (see setupTask()), not a WorkManager PeriodicWorkRequest - unlike the periodic case,
@@ -206,6 +207,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 getMangaToUpdate()
             }
             ).sortedBy { it.manga.title }
+        Logger.i { "Library update target=$target entries=${mangaList.size}" }
 
         return withIOContext {
             try {

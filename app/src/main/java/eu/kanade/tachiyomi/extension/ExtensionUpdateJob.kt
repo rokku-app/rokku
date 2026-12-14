@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.util.system.connectivityManager
 import eu.kanade.tachiyomi.util.system.jobIsRunning
 import eu.kanade.tachiyomi.util.system.localeContext
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.notification
 import eu.kanade.tachiyomi.util.system.toInt
 import kotlinx.coroutines.coroutineScope
@@ -46,7 +47,9 @@ import java.util.concurrent.*
 class ExtensionUpdateJob(private val context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
 
-    override suspend fun doWork(): Result = coroutineScope {
+    override suspend fun doWork(): Result = logBackgroundJob("Extension update check") { checkForUpdates() }
+
+    private suspend fun checkForUpdates(): Result = coroutineScope {
         val pendingUpdates = try {
             ExtensionApi().checkForUpdates(context)
         } catch (e: Exception) {
