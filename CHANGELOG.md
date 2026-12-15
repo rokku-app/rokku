@@ -55,6 +55,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed reading some archives (CBZ and others) returning damaged data
 - Fixed the outdated WebView warning not showing after a failed Cloudflare check
 - Fixed source headers not being sent in WebView when the link's host differs only in letter case
+- Fixed the notification shade stuttering while the library update runs with Live Updates on
 
 ## [1.8.1]
 

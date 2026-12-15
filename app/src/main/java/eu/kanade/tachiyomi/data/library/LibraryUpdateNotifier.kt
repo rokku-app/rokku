@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -60,6 +61,8 @@ class LibraryUpdateNotifier(private val context: Context) {
         BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher)
     }
 
+    private var lastProgressUpdate = 0L
+
     /**
      * Cached progress notification to avoid creating a lot.
      */
@@ -84,7 +87,12 @@ class LibraryUpdateNotifier(private val context: Context) {
      * @param current the current progress.
      * @param total the total progress.
      */
+    @Synchronized
     fun showProgressNotification(manga: Manga, current: Int, total: Int) {
+        // Posting a promoted ongoing notification for every entry makes the notification shade stutter.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastProgressUpdate < PROGRESS_UPDATE_INTERVAL_MS) return
+        lastProgressUpdate = now
         context.notificationManager.notify(
             Notifications.ID_LIBRARY_PROGRESS,
             progressNotificationBuilder
@@ -346,7 +354,9 @@ class LibraryUpdateNotifier(private val context: Context) {
     /**
      * Cancels the progress notification.
      */
+    @Synchronized
     fun cancelProgressNotification() {
+        lastProgressUpdate = 0L
         context.notificationManager.cancel(Notifications.ID_LIBRARY_PROGRESS)
     }
 
@@ -370,6 +380,7 @@ class LibraryUpdateNotifier(private val context: Context) {
         private const val MAX_CHAPTERS = 5
         private const val TITLE_MAX_LEN = 45
         private const val ICON_SIZE = 192
+        private const val PROGRESS_UPDATE_INTERVAL_MS = 1000L
         const val HELP_SKIPPED_URL = "https://rokku-app.github.io/docs/faq/library#why-is-my-global-update-skipping-entries"
         const val HELP_WARNING_URL = "https://rokku-app.github.io/docs/faq/library#why-am-i-being-warned-about-bulk-updates-and-downloads"
     }
