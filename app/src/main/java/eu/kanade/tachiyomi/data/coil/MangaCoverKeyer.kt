@@ -13,7 +13,7 @@ import yokai.domain.manga.models.MangaCover
 class MangaKeyer : Keyer<Manga> {
     override fun key(data: Manga, options: Options): String {
         val key = when {
-            data.hasCustomCover() -> data.id
+            options.useCustomCover && data.hasCustomCover() -> data.id
             data.favorite -> data.thumbnail_url?.let { DiskUtil.hashKeyForDisk(it) }
             else -> data.thumbnail_url
         }
@@ -25,7 +25,7 @@ class MangaKeyer : Keyer<Manga> {
 class MangaCoverKeyer(private val coverCache: CoverCache = Injekt.get()) : Keyer<MangaCover> {
     override fun key(data: MangaCover, options: Options): String {
         val key = when {
-            coverCache.getCustomCoverFile(data.mangaId).exists() -> data.mangaId
+            options.useCustomCover && coverCache.getCustomCoverFile(data.mangaId).exists() -> data.mangaId
             data.inLibrary -> DiskUtil.hashKeyForDisk(data.url)
             else -> data.url
         }
