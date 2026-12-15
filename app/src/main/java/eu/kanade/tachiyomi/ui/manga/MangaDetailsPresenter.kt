@@ -1151,9 +1151,14 @@ class MangaDetailsPresenter(
         if (uri != null) {
             editCoverWithStream(uri)
         } else if (resetCover) {
-            coverCache.deleteCustomCover(manga)
-            presenterScope.launchIO { manga.updateCoverLastModified() }
-            view?.setPaletteColor()
+            presenterScope.launchNonCancellableIO {
+                coverCache.deleteCustomCover(manga)
+                manga.updateCoverLastModified()
+                withUIContext {
+                    view?.setPaletteColor()
+                    view?.updateHeader()
+                }
+            }
         }
         view?.updateHeader()
     }

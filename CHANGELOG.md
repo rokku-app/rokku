@@ -49,6 +49,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed two backups made within the same minute not following the usual file name
 - Fixed MangaUpdates entries on the wish list showing chapter 1 as read
 - Fixed the app freezing (app-not-responding) when setting a large custom cover from the edit dialog
+- Fixed the whole screen staying blurred after replacing or pasting a cover from the full-screen cover view
+- Fixed "Reset cover" showing the previous custom cover instead of the source's original until the app was restarted
 - Fixed MyAnimeList search failing when an entry has no medium cover
 - Fixed reading some archives (CBZ and others) returning damaged data
 - Fixed the outdated WebView warning not showing after a failed Cloudflare check

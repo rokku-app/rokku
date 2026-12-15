@@ -324,6 +324,10 @@ class FullCoverDialog(val controller: MangaDetailsController, drawable: Drawable
     override fun dismiss() {
         super.dismiss()
         thumbView.alpha = 1f
+        // Replace and paste dismiss without animateBack, which is what normally clears the blur
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            activity?.window?.decorView?.setRenderEffect(null)
+        }
     }
 
     override fun onDetachedFromWindow() {
