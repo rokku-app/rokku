@@ -3,10 +3,21 @@ package eu.kanade.tachiyomi.extension.api
 import android.annotation.SuppressLint
 import eu.kanade.tachiyomi.extension.model.ContentWarning
 import eu.kanade.tachiyomi.extension.model.Extension
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromByteArray
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.okio.decodeFromBufferedSource
+import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
+import okio.BufferedSource
+import okio.buffer
+import okio.gzip
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import yokai.domain.extension.repo.model.ExtensionRepo
 
 /**
  * Mirrors the "ExtensionStore" index format Keiyoushi/Mihon migrated to (served as protobuf at
@@ -84,6 +95,42 @@ data class NetworkExtensionStore(
 data class NetworkExtensionStoreList(
     @SerialName("extensions") val extensions: List<NetworkExtensionStore.StoreExtension>,
 )
+
+const val STORE_INDEX_FILE = "index.pb"
+
+fun BufferedSource.decompressIfGzipped(): BufferedSource {
+    val isGzip = peek().use { peeked ->
+        try {
+            peeked.readShort().toInt() == 0x1f8b
+        } catch (_: Exception) {
+            false
+        }
+    }
+    return if (isGzip) gzip().buffer() else this
+}
+
+/**
+ * Decodes a store index served as protobuf or as a JSON object, detected by its first byte like
+ * Mihon does. Returns null for a legacy `index.min.json` array.
+ */
+@OptIn(ExperimentalSerializationApi::class)
+fun BufferedSource.decodeExtensionStore(): NetworkExtensionStore? {
+    return when (peek().readByte()) {
+        0x5B.toByte() -> null
+        0x7B.toByte() -> Injekt.get<Json>().decodeFromBufferedSource<NetworkExtensionStore>(this)
+        else -> Injekt.get<ProtoBuf>().decodeFromByteArray<NetworkExtensionStore>(readByteArray())
+    }
+}
+
+fun NetworkExtensionStore.toExtensionRepo(baseUrl: String): ExtensionRepo {
+    return ExtensionRepo(
+        baseUrl = baseUrl,
+        name = name,
+        shortName = badgeLabel.ifBlank { null },
+        website = contact.website,
+        signingKeyFingerprint = signingKey,
+    )
+}
 
 private fun NetworkExtensionStore.ContentWarning.toModel() = when (this) {
     NetworkExtensionStore.ContentWarning.NSFW -> ContentWarning.NSFW

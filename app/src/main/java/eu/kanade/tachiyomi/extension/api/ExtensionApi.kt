@@ -21,8 +21,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.okio.decodeFromBufferedSource
 import kotlinx.serialization.protobuf.ProtoBuf
 import okio.BufferedSource
-import okio.buffer
-import okio.gzip
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -52,8 +50,9 @@ internal class ExtensionApi {
     ): List<Extension.Available> {
         val repoBaseUrl = repo.baseUrl
         return try {
-            val indexV2Url = extensionRepoService.fetchIndexV2Url(repoBaseUrl)
-            val storeExtensions = indexV2Url?.let { fetchStoreExtensions(it, repoBaseUrl) }
+            // Keiyoushi dropped repo.json, so a repo without one may still serve its store index
+            val indexUrl = extensionRepoService.fetchIndexV2Url(repoBaseUrl) ?: "$repoBaseUrl/$STORE_INDEX_FILE"
+            val storeExtensions = fetchStoreExtensions(indexUrl, repoBaseUrl)
             (storeExtensions ?: fetchLegacyExtensions(repoBaseUrl))
                 .filter { it.libVersion in ExtensionLoader.SUPPORTED_LIB_VERSIONS }
         } catch (e: Throwable) {
@@ -84,19 +83,8 @@ internal class ExtensionApi {
     private suspend fun fetchStoreExtensions(indexUrl: String, repoBaseUrl: String): List<Extension.Available>? {
         return try {
             val store = networkService.client.newCall(GET(indexUrl)).awaitSuccess().body.source()
-                .decompressIfGzipped().use { source ->
-                    when (source.peek().readByte()) {
-                        // "[..." - somehow still the legacy array despite index_v2 being set
-                        0x5B.toByte() -> return fetchLegacyExtensions(repoBaseUrl)
-
-                        // "{..."
-                        0x7B.toByte() -> Injekt.get<Json>().decodeFromBufferedSource<NetworkExtensionStore>(source)
-
-                        else -> Injekt.get<ProtoBuf>().decodeFromByteArray<NetworkExtensionStore>(
-                            source.readByteArray(),
-                        )
-                    }
-                }
+                .decompressIfGzipped().use { it.decodeExtensionStore() }
+                ?: return fetchLegacyExtensions(repoBaseUrl)
 
             val extensionList = store.extensionList
                 ?: store.extensionListUrl?.let { fetchExtensionList(it) }
@@ -125,17 +113,6 @@ internal class ExtensionApi {
                     )
                 }
             }
-    }
-
-    private fun BufferedSource.decompressIfGzipped(): BufferedSource {
-        val isGzip = peek().use { peeked ->
-            try {
-                peeked.readShort().toInt() == 0x1f8b
-            } catch (_: Exception) {
-                false
-            }
-        }
-        return if (isGzip) gzip().buffer() else this
     }
 
     suspend fun checkForUpdates(context: Context, prefetchedExtensions: List<Extension.Available>? = null): List<Extension.Available> {
