@@ -10,6 +10,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [1.9.1]
+
 ### Fixes
 - Fixed the extension list being empty and adding the Keiyoushi repo failing with "invalid URL", after Keiyoushi stopped publishing its old repo files
 
