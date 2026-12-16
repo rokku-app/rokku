@@ -2,6 +2,11 @@ package yokai.domain.extension.repo.service
 
 import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
+import eu.kanade.tachiyomi.extension.api.NetworkExtensionStore
+import eu.kanade.tachiyomi.extension.api.STORE_INDEX_FILE
+import eu.kanade.tachiyomi.extension.api.decodeExtensionStore
+import eu.kanade.tachiyomi.extension.api.decompressIfGzipped
+import eu.kanade.tachiyomi.extension.api.toExtensionRepo
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
@@ -17,6 +22,7 @@ class ExtensionRepoService(
         repo: String,
     ): ExtensionRepo? {
         return fetchRepoMeta(repo)?.toExtensionRepo(baseUrl = repo)
+            ?: fetchStore(repo)?.toExtensionRepo(baseUrl = repo)
     }
 
     /**
@@ -26,6 +32,23 @@ class ExtensionRepoService(
      */
     suspend fun fetchIndexV2Url(repo: String): String? {
         return fetchRepoMeta(repo)?.indexV2
+    }
+
+    /** Repos that no longer publish `repo.json`, such as Keiyoushi, carry the same details in their store index. */
+    private suspend fun fetchStore(repo: String): NetworkExtensionStore? {
+        return withIOContext {
+            try {
+                client.newCall(GET("$repo/$STORE_INDEX_FILE"))
+                    .awaitSuccess()
+                    .body
+                    .source()
+                    .decompressIfGzipped()
+                    .use { it.decodeExtensionStore() }
+            } catch (e: Exception) {
+                Logger.w(e) { "Failed to fetch store index" }
+                null
+            }
+        }
     }
 
     private suspend fun fetchRepoMeta(repo: String): ExtensionRepoMetaDto? {

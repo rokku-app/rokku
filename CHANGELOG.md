@@ -10,27 +10,37 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Fixes
+- Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
+
+## [1.9.1]
+
+### Fixes
+- Fixed the extension list being empty and adding the Keiyoushi repo failing with "invalid URL", after Keiyoushi stopped publishing its old repo files
+
+## [1.9.0]
+
 ### Additions
 - Added Discord Rich Presence (off by default, Settings > Connections > Discord): after logging in with Discord, your profile shows the manga you are reading ([@Hiirbaf](https://github.com/Hiirbaf))
 - Allowing Mixed or 18+ content warnings now asks for your screen lock first
 - Added "Also apply to installed extensions" (Settings > Browse): when off, extensions you already installed keep loading regardless of their content warning
-- Changing allowed content warnings, trusting an extension, revoking trust or adding/removing a repo now takes effect right away, without restarting the app
+- Changing allowed content warnings, trusting an extension, revoking trust or adding/removing a repo now takes effect right away, without restarting the app ([@AntsyLich](https://github.com/AntsyLich))
 - Exported crash logs are now also saved in the logs folder of the storage location
-- MangaBaka now shows the total number of chapters for completed and cancelled series
+- MangaBaka now shows the total number of chapters for completed and cancelled series ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Fixes
 - Fixed Suggestions always being empty for entries from sources with "hentai" or "adult" in their name, such as NHentai
 - Fixed a crash when a MangaBaka entry with no saved status was synced after reading a chapter, which now picks up the status already on MangaBaka
 - Fixed the library freezing (and sometimes showing an app-not-responding dialog) when dragging the fast scroller or opening a large library grouped by tags
 - Fixed the long strip reader briefly freezing while scrolling on some 120 Hz devices, and made scrolling smoother in other lists
-- Fixed the app freezing (app-not-responding) after many failed attempts to open online chapters, because every failed attempt kept a background thread busy forever
+- Fixed the app freezing (app-not-responding) after many failed attempts to open online chapters
 - Fixed a crash on some older Android versions when leaving a manga's page after selecting text in its expanded description
 - Fixed restoring a backup taking much longer than in 1.7.1
-- Fixed sites in WebView that need third-party cookies, such as embedded logins or captchas, and sites telling WebView apart from Chrome
-- Fixed "Open in WebView" ignoring a source's own user agent
-- The default user agent now follows the installed WebView's Chrome version
-- Fixed the reader's back arrow closing the app when a chapter was opened from a notification; it now opens the entry
-- Fixed downloads of sources that don't use the usual web source base going missing after restarting the app
+- Fixed sites in WebView that need third-party cookies, such as embedded logins or captchas, and sites telling WebView apart from Chrome ([@AntsyLich](https://github.com/AntsyLich))
+- Fixed "Open in WebView" ignoring a source's own user agent ([@AwkwardPeak7](https://github.com/AwkwardPeak7))
+- The default user agent now follows the installed WebView's Chrome version ([@AwkwardPeak7](https://github.com/AwkwardPeak7))
+- Fixed the reader's back arrow closing the app when a chapter was opened from a notification; it now opens the entry ([@AntsyLich](https://github.com/AntsyLich))
+- Fixed downloads of sources that don't use the usual web source base going missing after restarting the app ([@AntsyLich](https://github.com/AntsyLich))
 - Fixed duplicate chapters from other scanlators staying downloaded after being marked as read with "Remove after read" on
 - Fixed extensions disappearing after restoring a backup from a recent Mihon version (repos already affected are fixed when updating), and extension repos from Rokku backups not working when restored in Mihon
 - Fixed a crash when closing the library search after opening an entry from the results
@@ -39,22 +49,22 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed trackers sometimes receiving the same reading progress twice after reaching the last page
 - Fixed extensions that reuse data from the stored chapters (such as Comix) not getting it, or getting it out of order, on library updates
 - Fixed reading history being lost when a source republishes chapters under new links
-- Fixed Kitsu updates failing with too many requests on large libraries
-- Fixed Komga tracking for servers that require login or whose address changed
-- Fixed logging in to Shikimori
-- Fixed an extension error crashing the app or stopping the whole library update, instead of showing that source or entry as failed
-- Fixed Komga, Kavita and Suwayomi tracking not being offered for entries from recent builds of their extensions
-- Fixed Kavita tracking crashing or staying logged out when one of its sources is missing or can't log in
-- Fixed MyAnimeList login failing when the app was closed in the background while logging in on the browser
-- Fixed two backups made within the same minute not following the usual file name
-- Fixed MangaUpdates entries on the wish list showing chapter 1 as read
+- Fixed Kitsu updates failing with too many requests on large libraries ([@MajorTanya](https://github.com/MajorTanya))
+- Fixed Komga tracking for servers that require login or whose address changed ([@hazptr](https://github.com/hazptr))
+- Fixed logging in to Shikimori ([@MajorTanya](https://github.com/MajorTanya))
+- Fixed an extension error crashing the app or stopping the whole library update, instead of showing that source or entry as failed ([@cuong-tran](https://github.com/cuong-tran))
+- Fixed Komga, Kavita and Suwayomi tracking not being offered for entries from recent builds of their extensions ([@AwkwardPeak7](https://github.com/AwkwardPeak7))
+- Fixed Kavita tracking crashing or staying logged out when one of its sources is missing or can't log in ([@AntsyLich](https://github.com/AntsyLich))
+- Fixed MyAnimeList login failing when the app was closed in the background while logging in on the browser ([@cuong-tran](https://github.com/cuong-tran))
+- Fixed two backups made within the same minute not following the usual file name ([@ama6erry](https://github.com/ama6erry))
+- Fixed MangaUpdates entries on the wish list showing chapter 1 as read ([@AntsyLich](https://github.com/AntsyLich))
 - Fixed the app freezing (app-not-responding) when setting a large custom cover from the edit dialog
 - Fixed the whole screen staying blurred after replacing or pasting a cover from the full-screen cover view
-- Fixed "Reset cover" showing the previous custom cover instead of the source's original until the app was restarted
-- Fixed MyAnimeList search failing when an entry has no medium cover
-- Fixed reading some archives (CBZ and others) returning damaged data
-- Fixed the outdated WebView warning not showing after a failed Cloudflare check
-- Fixed source headers not being sent in WebView when the link's host differs only in letter case
+- Fixed "Reset cover" still showing the custom cover, both in the edit dialog preview and after saving, instead of the source's original
+- Fixed MyAnimeList search failing when an entry has no medium cover ([@AntsyLich](https://github.com/AntsyLich))
+- Fixed reading some archives (CBZ and others) returning damaged data ([@hazptr](https://github.com/hazptr))
+- Fixed the outdated WebView warning not showing after a failed Cloudflare check ([@YaboTheBoss](https://github.com/YaboTheBoss))
+- Fixed source headers not being sent in WebView when the link's host differs only in letter case ([@AntsyLich](https://github.com/AntsyLich))
 - Fixed the notification shade stuttering while the library update runs with Live Updates on
 
 ## [1.8.1]
@@ -134,8 +144,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed the action mode toolbar (shown while selecting items) overlapping a display cutout/notch in landscape
 - Fixed a source showing without its language tag in lists/search results when that language was disabled in settings
 - Fixed a rare crash installing an extension (`HttpException.getCode()`) caused by a missing proguard keep rule for this extensions-lib API class
-- Fixed extension installation getting stuck on "Installing" with the Shizuku installer, including in release builds (ported from Mihon [#3630](https://github.com/mihonapp/mihon/pull/3630) and [#3676](https://github.com/mihonapp/mihon/pull/3676))
-- Fixed Shizuku forks with a different package name being reported as "Shizuku is not running", following Mihon [#3565](https://github.com/mihonapp/mihon/pull/3565)
+- Fixed extension installation getting stuck on "Installing" with the Shizuku installer, including in release builds ([@NGB-Was-Taken](https://github.com/NGB-Was-Taken))
+- Fixed Shizuku forks with a different package name being reported as "Shizuku is not running" ([@Small-Ku](https://github.com/Small-Ku))
 - Fixed a crash installing an extension on devices whose DownloadManager doesn't expose a working `content://downloads` provider
 - Fixed a crash on app startup when restoring a tracker login dialog that was still open on the back stack after the process was killed and that tracker was no longer available
 - Fixed a crash changing a manga's cover when the picked image's URI had expired or become inaccessible
@@ -320,7 +330,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 ### Additions
 - Add a `src:` search prefix to filter the library by source name or ID (e.g. `src:MangaDex` or `src:2499283573021220255`)
 - Add options to immediately fetch metadata and/or the chapter list from the source when adding a manga to the library, instead of waiting for the next library update (Settings > Library, both off by default)
-- Add a "Use legacy decoder for long strip reader" option (Settings > Advanced) to force the older SSIV decoder for webtoon pages when lowering the hardware bitmap threshold doesn't fix blank images (contributed by [@Hiirbaf](https://github.com/Hiirbaf))
+- Add a "Use legacy decoder for long strip reader" option (Settings > Advanced) to force the older SSIV decoder for webtoon pages when lowering the hardware bitmap threshold doesn't fix blank images ([@Hiirbaf](https://github.com/Hiirbaf))
 
 ### Fixes
 - Fix a manga's cover sometimes staying blank in the library grid after adding it, until the item was rebound (e.g. by long-pressing it)
@@ -346,7 +356,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 ## [1.3.1]
 
 ### Additions
-- Support the `mihon://extension-store` deep link for adding extension repos, alongside the existing `tachiyomi://add-repo` one (contributed by [@Hiirbaf](https://github.com/Hiirbaf))
+- Support the `mihon://extension-store` deep link for adding extension repos, alongside the existing `tachiyomi://add-repo` one ([@Hiirbaf](https://github.com/Hiirbaf))
 
 ### Fixes
 - Fix extension updates getting stuck showing "Installing" forever if the OS silently blocked the install confirmation dialog (common when updating an already-installed extension), leaving no way out except uninstalling and reinstalling the extension
@@ -362,7 +372,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 ## [1.3.0]
 
 ### Additions
-- Add a persistent "Library update errors" screen listing manga that failed to update, with select-all/individual selection and bulk migration to another source (ported from Komikku)
+- Add a persistent "Library update errors" screen listing manga that failed to update, with select-all/individual selection and bulk migration to another source ([@cuong-tran](https://github.com/cuong-tran))
 
 ### Fixes
 - Fix a "ghost" download group summary notification surviving if the app process was killed while downloads were still queued (e.g. swiping the app away from recents)
@@ -422,7 +432,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 ## [1.1.8]
 
 ### Fixes
-- Fix manga details sometimes only loading info or chapters (never both) until a manual reload, caused by two concurrent calls to the same source request racing against its concurrency guard (contributed by [@Hiirbaf](https://github.com/Hiirbaf))
+- Fix manga details sometimes only loading info or chapters (never both) until a manual reload, caused by two concurrent calls to the same source request racing against its concurrency guard ([@Hiirbaf](https://github.com/Hiirbaf))
 - Fix in-app updates sometimes getting stuck on "Installing" forever on some OEM devices, by falling back to a manual install prompt if the install confirmation never appears
 
 ## [1.1.7]
@@ -441,7 +451,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixes
 - Fix editing an extension's settings (e.g. a custom URL) crashing with a `ClassCastException`
-- Fix extensions targeting the current `tachiyomix 1.6` protocol failing to load correctly: the `SManga`/`SChapter` interfaces were missing the `memo` field some extensions rely on (contributed by [@Sacha1016](https://github.com/Sacha1016))
+- Fix extensions targeting the current `tachiyomix 1.6` protocol failing to load correctly: the `SManga`/`SChapter` interfaces were missing the `memo` field some extensions rely on ([@Sacha1016](https://github.com/Sacha1016))
 - Fix `SManga.copy()` silently dropping the `update_strategy` field
 - Fix the About screen's Discord/website links pointing at Mihon's own community, which this fork isn't affiliated with
 - Fix download notifications using generic Android system icons instead of this app's own
@@ -455,7 +465,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fix a data-loss bug where toggling "Download with ID" could cause already-downloaded chapters to be misidentified as orphaned and deleted during download cleanup
 - Fix a slight shake/readjustment while scrolling down in the webtoon (continuous scroll) reader, caused by pages reflowing right as they finish decoding into view
 - Fix remaining links/identifiers still pointing at the original Yokai maintainer: the About screen's GitHub link, the debug build's "view source" link, and the User-Agent sent to tracker services (Anilist, Bangumi, Kavita, Kitsu, MangaUpdates, Shikimori)
-- Manga details FAB now shrinks/extends on scroll, and the chapter list no longer sits behind it (contributed by [@Hiirbaf](https://github.com/Hiirbaf))
+- Manga details FAB now shrinks/extends on scroll, and the chapter list no longer sits behind it ([@Hiirbaf](https://github.com/Hiirbaf))
 
 ### Changes
 - Removed the BETA tag from "Use staggered grid", "Download with ID", and "Scan external storages for entries" after testing and, where needed, fixing the underlying issues that justified the tag
