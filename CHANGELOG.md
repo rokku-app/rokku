@@ -12,6 +12,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixes
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
+- Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
 
 ## [1.9.1]
 

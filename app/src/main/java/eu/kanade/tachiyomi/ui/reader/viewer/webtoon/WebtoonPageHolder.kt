@@ -132,10 +132,8 @@ class WebtoonPageHolder(
 
                     is Page.State.DownloadImage -> {
                         setDownloading()
-                        scope.launch {
-                            page.progressFlow.collectLatest { value ->
-                                progressIndicator.setProgress(value)
-                            }
+                        page.progressFlow.collectLatest { value ->
+                            progressIndicator.setProgress(value)
                         }
                     }
 
