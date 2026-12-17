@@ -395,6 +395,14 @@ class CrashlyticsLogWriterTest {
     }
 
     @Test
+    fun `dns over https and jmcomic server errors are ignored`() {
+        ignored(IOException("response: 502 ", IOException("response: 502 "))) shouldBe true
+        ignored(IOException("response: 503 Service Unavailable")) shouldBe true
+        ignored(IOException("response: 404 ")) shouldBe false
+        ignored(Exception("禁漫服务器异常，请稍后重试")) shouldBe true
+    }
+
+    @Test
     fun `real bugs are still reported`() {
         ignored(IOException("write failed: ENOSPC (No space left on device)")) shouldBe false
         ignored(IllegalStateException("ViewModel was cleared")) shouldBe false

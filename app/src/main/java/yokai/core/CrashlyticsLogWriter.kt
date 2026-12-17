@@ -235,6 +235,10 @@ class CrashlyticsLogWriter : LogWriter() {
      * site's key or payload seeds missing from its page, a Spanish "page list not found" (same
      * category as "Page list not found"), and a source answering HTTP 419 (an expired session or
      * CSRF token on the site).
+     *
+     * Also skips the DNS-over-HTTPS provider answering a lookup with a 5xx ("response: 502 ",
+     * okhttp's DnsOverHttps message, same category as UnknownHostException) and the JMComic
+     * extension reporting its own server error ("禁漫服务器异常，请稍后重试").
      */
     internal fun Throwable.isIgnoredForCrashlytics(): Boolean {
         var current: Throwable? = this
@@ -307,6 +311,7 @@ class CrashlyticsLogWriter : LogWriter() {
                     current.message?.matches(HTTP_STATUS_MESSAGE) == true ||
                     current.message?.matches(EXTENSION_HTTP_HINT) == true ||
                     current.message?.matches(EXTENSION_MANIFEST_ERROR) == true ||
+                    current.message?.matches(DOH_SERVER_ERROR) == true ||
                     // An extension forwarding the WebView's own net error (connection lost or switched mid-load).
                     current.message?.matches(WEBVIEW_NET_ERROR) == true
                 ) {
@@ -398,6 +403,7 @@ class CrashlyticsLogWriter : LogWriter() {
                 current.message == "Couldn't read the site's key, try again later" ||
                 current.message == "Failed to find payload seeds" ||
                 current.message == "No se encontró la lista de páginas" ||
+                current.message == "禁漫服务器异常，请稍后重试" ||
                 current.message == "Эта глава платная. Используйте сайт, чтобы купить и прочитать ее." ||
                 // The full message is "<prefix>: <raw SQL query> - Can't find FULLTEXT index ...".
                 current.message?.endsWith("Can't find FULLTEXT index matching the column list") == true ||
@@ -472,6 +478,9 @@ class CrashlyticsLogWriter : LogWriter() {
         val EXTENSION_RATE_LIMIT = Regex("""Too many requests, please try again in \d+ seconds?\.""")
         val WEBVIEW_NET_ERROR = Regex("""net::ERR_[A-Z_]+""")
         val CHAPTER_NOT_IN_LIST = Regex("""Requested chapter of id \d+ not found in chapter list""")
+
+        /** Matches "response: 502 ", okhttp's DnsOverHttps IOException when the DoH provider fails. */
+        val DOH_SERVER_ERROR = Regex("""response: 5\d{2}\b.*""")
 
         /** Matches "Error: manifest 428", an extension's IOException for a failed manifest request. */
         val EXTENSION_MANIFEST_ERROR = Regex("""Error: manifest \d{3}""")
