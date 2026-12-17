@@ -131,9 +131,6 @@ class ShizukuInstaller(
         }
     }
 
-    // Don't cancel if entry is already started installing
-    override fun cancelEntry(entry: Entry): Boolean = getActiveEntry() != entry
-
     override fun onDestroy() {
         Shizuku.removeBinderDeadListener(shizukuDeadListener)
         Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
