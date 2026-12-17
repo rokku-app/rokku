@@ -12,6 +12,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Additions
 - Added each extension repo's icon to the repo list, when the repo provides one
+- Added auto scroll to the reader: the long strip scrolls and the paged reader turns pages on its own, at a speed you set with the buttons in the reader menu, until you touch the screen (Settings > Reader > Auto scroll)
 
 ### Changes
 - Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty

@@ -97,6 +97,7 @@ class ReaderChapterSheet @JvmOverloads constructor(context: Context, attrs: Attr
                     binding.pill.alpha = (1 - max(0f, progress)) * 0.25f
                     val trueProgress = max(progress, 0f)
                     activity.binding.readerNav.root.alpha = (1 - abs(progress)).coerceIn(0f, 1f)
+                    activity.setAutoScrollControlsAlpha(activity.binding.readerNav.root.alpha)
                     backgroundTintList =
                         ColorStateList.valueOf(lerpColor(primary, fullPrimary, trueProgress))
                     binding.chapterRecycler.alpha = trueProgress
@@ -132,6 +133,7 @@ class ReaderChapterSheet @JvmOverloads constructor(context: Context, attrs: Attr
                             activity.binding.readerNav.root.isVisible = true
                         }
                         activity.binding.readerNav.root.alpha = 1f
+                        activity.setAutoScrollControlsAlpha(1f)
                     }
                     if (state == BottomSheetBehavior.STATE_DRAGGING || state == BottomSheetBehavior.STATE_SETTLING) {
                         if (canShowNav) {

@@ -39,6 +39,7 @@ import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
@@ -156,6 +157,7 @@ import eu.kanade.tachiyomi.widget.doOnEnd
 import eu.kanade.tachiyomi.widget.doOnStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -183,6 +185,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 import android.R as AR
 
 /**
@@ -263,6 +266,13 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             field = value
             (viewer as? PagerViewer)?.config?.hingeGapSize = value
         }
+
+    private var autoScrollJob: Job? = null
+    private val isAutoScrolling get() = autoScrollJob?.isActive == true
+
+    /** Set while the touch that stopped auto scrolling is still down, so it doesn't also turn a page. */
+    private var isSwallowingAutoScrollStopTouch = false
+    private var autoScrollToast: Toast? = null
 
     private val readerPreferences: ReaderPreferences by injectLazy()
     private val basePreferences: BasePreferences by injectLazy()
@@ -716,6 +726,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 anchorGravity = Gravity.TOP
             }
         }
+        updateAutoScrollControlsLayout()
         if (vertical) {
             binding.readerNav.root.updatePaddingRelative(2.dpToPx, 12.dpToPx, 2.dpToPx, 12.dpToPx)
         } else {
@@ -742,6 +753,30 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 rightChapter.compatToolTipText = tooltip
             }
         }
+    }
+
+    /**
+     * Places the auto scroll controls above the end of the chapter navigator, or across from it when it's vertical.
+     */
+    private fun updateAutoScrollControlsLayout() {
+        val vertical = binding.readerNav.pageSeekbar.isVertical
+        val dockLeft = preferences.readerVerticalSeekbarDockLeft().get()
+        val navParams = binding.navLayout.layoutParams as CoordinatorLayout.LayoutParams
+        binding.autoScrollControls.updateLayoutParams<CoordinatorLayout.LayoutParams> {
+            if (vertical) {
+                anchorId = R.id.chapters_sheet
+                anchorGravity = Gravity.TOP or if (dockLeft) Gravity.END else Gravity.START
+                gravity = Gravity.TOP or if (dockLeft) Gravity.START else Gravity.END
+            } else {
+                anchorId = R.id.nav_layout
+                anchorGravity = Gravity.TOP or Gravity.END
+                gravity = Gravity.TOP or Gravity.START
+            }
+        }
+        binding.autoScrollControls.updatePadding(
+            left = if (vertical) navParams.leftMargin else 0,
+            right = if (vertical) navParams.rightMargin else 0,
+        )
     }
 
     // root's height may not be measured yet on first call; a persistent layout listener retries this later.
@@ -899,6 +934,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP) stopAutoScroll()
         val handled = viewer?.handleKeyEvent(event) ?: false
         return handled || super.dispatchKeyEvent(event)
     }
@@ -945,6 +981,23 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
             else -> return super.onKeyUp(keyCode, event)
         }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            isSwallowingAutoScrollStopTouch = isAutoScrolling
+            if (isSwallowingAutoScrollStopTouch) {
+                stopAutoScroll()
+                binding.navigationOverlay.performClick()
+            }
+        }
+        if (isSwallowingAutoScrollStopTouch) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                isSwallowingAutoScrollStopTouch = false
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     /**
@@ -1097,6 +1150,10 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         binding.readerNav.leftChapter.setOnClickListener { loadAdjacentChapter(false) }
         binding.readerNav.rightChapter.setOnClickListener { loadAdjacentChapter(true) }
 
+        binding.autoScrollFaster.setOnClickListener { changeAutoScrollInterval(-1) }
+        binding.autoScrollStart.setOnClickListener { startAutoScroll() }
+        binding.autoScrollSlower.setOnClickListener { changeAutoScrollInterval(1) }
+
         binding.touchView.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_DOWN) {
                 if (binding.chaptersSheet.chaptersBottomSheet.sheetBehavior.isExpanded()) {
@@ -1242,6 +1299,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 leftMargin = 12.dpToPx + max(systemInsets.left, cutOutInsets?.safeInsetLeft ?: 0)
                 rightMargin = 12.dpToPx + max(systemInsets.right, cutOutInsets?.safeInsetRight ?: 0)
             }
+            updateAutoScrollControlsLayout()
             binding.chaptersSheet.root.sheetBehavior?.peekHeight =
                 peek + insets.getBottomGestureInsets()
             binding.chaptersSheet.chapterRecycler.updatePaddingRelative(bottom = systemInsets.bottom)
@@ -1416,7 +1474,11 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     private fun setMenuVisibility(visible: Boolean, animate: Boolean = true) {
         val oldVisibility = menuVisible
         menuVisible = visible
-        if (visible) coroutine?.cancel()
+        if (visible) {
+            coroutine?.cancel()
+            // The end of the last chapter shows the menu too
+            stopAutoScroll()
+        }
         binding.viewerContainer.requestLayout()
         if (visible) {
             snackbar?.dismiss()
@@ -1463,6 +1525,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             }
         }
         menuTemporarilyVisible = false
+        setAutoScrollControlsAlpha()
     }
 
     /**
@@ -1565,6 +1628,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
     override fun onPause() {
         viewModel.flushReadTimer()
+        stopAutoScroll()
         super.onPause()
     }
 
@@ -1955,6 +2019,73 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         }
     }
 
+    private fun startAutoScroll() {
+        autoScrollJob?.cancel()
+        autoScrollJob = lifecycleScope.launch { runAutoScroll() }
+        updateKeepScreenOn()
+        hideMenu()
+    }
+
+    private fun stopAutoScroll() {
+        if (autoScrollJob == null) return
+        autoScrollJob?.cancel()
+        autoScrollJob = null
+        updateKeepScreenOn()
+    }
+
+    /**
+     * Scrolls a screen's height, or turns a page, every [ReaderPreferences.autoScrollInterval] seconds.
+     */
+    private suspend fun runAutoScroll() {
+        val currentViewer = viewer ?: return
+        val interval = readerPreferences.autoScrollInterval().get()
+        if (!currentViewer.isScrollable) {
+            while (true) {
+                delay(interval.seconds)
+                currentViewer.moveToNext()
+            }
+        }
+        // Each frame scrolls by how long it took, so the speed holds at any refresh rate
+        var lastFrame = awaitFrame()
+        while (true) {
+            val frame = awaitFrame()
+            val seconds = (frame - lastFrame) / NANOS_PER_SECOND
+            currentViewer.scrollBy(binding.viewerContainer.height * seconds / interval)
+            lastFrame = frame
+        }
+    }
+
+    private fun changeAutoScrollInterval(by: Int) {
+        val interval = (readerPreferences.autoScrollInterval().get() + by)
+            .coerceIn(ReaderPreferences.AUTO_SCROLL_INTERVALS)
+        readerPreferences.autoScrollInterval().set(interval)
+        val text = if (viewer?.isScrollable == true) {
+            MR.plurals.auto_scroll_interval
+        } else {
+            MR.plurals.auto_flip_interval
+        }
+        autoScrollToast?.cancel()
+        autoScrollToast = Toast.makeText(this, getString(text, interval, interval), Toast.LENGTH_SHORT)
+            .also { it.show() }
+    }
+
+    private fun updateKeepScreenOn() {
+        if (preferences.keepScreenOn().get() || isAutoScrolling) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    /**
+     * Shows the auto scroll controls with the menu when enabled, at the given [alpha], which follows the chapter
+     * navigator as the chapters sheet moves.
+     */
+    fun setAutoScrollControlsAlpha(alpha: Float = binding.autoScrollControls.alpha) {
+        binding.autoScrollControls.alpha = alpha
+        binding.autoScrollControls.isVisible = readerPreferences.autoScroll().get() && menuVisible && alpha > 0f
+    }
+
     /**
      * Called from the viewer to toggle the visibility of the menu. It's implemented on the
      * viewer because each one implements its own touch and key events.
@@ -2316,7 +2447,9 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
             preferences.fullscreen().changesIn(scope) { setFullscreen() }
 
-            preferences.keepScreenOn().changesIn(scope) { setKeepScreenOn(it) }
+            preferences.keepScreenOn().changesIn(scope) { updateKeepScreenOn() }
+
+            readerPreferences.autoScroll().changesIn(scope) { setAutoScrollControlsAlpha() }
 
             preferences.customBrightness().changesIn(scope) { setCustomBrightness(it) }
 
@@ -2385,17 +2518,6 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             wic.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
             binding.root.rootWindowInsetsCompat?.let { setNavColor(it) }
             binding.root.requestApplyInsets()
-        }
-
-        /**
-         * Sets the keep screen on mode according to [enabled].
-         */
-        private fun setKeepScreenOn(enabled: Boolean) {
-            if (enabled) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            }
         }
 
         /**
@@ -2496,3 +2618,5 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         }
     }
 }
+
+private const val NANOS_PER_SECOND = 1_000_000_000f

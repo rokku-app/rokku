@@ -52,4 +52,12 @@ class ReaderPreferences(private val preferenceStore: PreferenceStore) {
     fun webtoonDoubleTapZoomEnabled() = preferenceStore.getBoolean("pref_enable_double_tap_zoom_webtoon", true)
 
     fun debugMode() = preferenceStore.getBoolean("pref_enable_reader_debug_mode", BuildConfig.DEBUG)
+
+    fun autoScroll() = preferenceStore.getBoolean("pref_reader_auto_scroll", false)
+
+    fun autoScrollInterval() = preferenceStore.getInt("pref_reader_auto_scroll_interval", 8)
+
+    companion object {
+        val AUTO_SCROLL_INTERVALS = 1..30
+    }
 }

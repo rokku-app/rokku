@@ -278,6 +278,18 @@ class WebtoonViewer(val activity: ReaderActivity, val hasMargins: Boolean = fals
         }
     }
 
+    override val isScrollable = true
+
+    /** The fraction of a pixel [scrollBy] couldn't scroll yet, as the recycler only scrolls whole ones. */
+    private var scrollRemainder = 0f
+
+    override fun scrollBy(distance: Float) {
+        scrollRemainder += distance
+        val pixels = scrollRemainder.toInt()
+        scrollRemainder -= pixels
+        recycler.scrollBy(0, pixels)
+    }
+
     /**
      * Scrolls up by [scrollDistance].
      */

@@ -85,6 +85,59 @@
             android:id="@+id/reader_nav" />
     </FrameLayout>
 
+    <FrameLayout
+        android:id="@+id/auto_scroll_controls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingBottom="6dp"
+        android:visibility="gone"
+        app:layout_anchor="@id/nav_layout"
+        app:layout_anchorGravity="top|end"
+        android:layout_gravity="top|start"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/chapter_nav"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:paddingHorizontal="2dp"
+            android:paddingVertical="6dp">
+
+            <ImageButton
+                android:id="@+id/auto_scroll_faster"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_auto_scroll_faster"
+                android:padding="@dimen/material_layout_keylines_screen_edge_margin"
+                app:srcCompat="@drawable/ic_add_24dp"
+                app:tint="?actionBarTintColor" />
+
+            <ImageButton
+                android:id="@+id/auto_scroll_start"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_start_auto_scroll"
+                android:padding="@dimen/material_layout_keylines_screen_edge_margin"
+                app:srcCompat="@drawable/ic_play_arrow_24dp"
+                app:tint="?actionBarTintColor" />
+
+            <ImageButton
+                android:id="@+id/auto_scroll_slower"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_auto_scroll_slower"
+                android:padding="@dimen/material_layout_keylines_screen_edge_margin"
+                app:srcCompat="@drawable/ic_remove_24dp"
+                app:tint="?actionBarTintColor" />
+        </LinearLayout>
+    </FrameLayout>
+
     <include layout="@layout/reader_chapters_sheet"
         android:id="@+id/chapters_sheet"/>
 

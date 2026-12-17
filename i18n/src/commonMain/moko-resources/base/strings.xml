@@ -552,6 +552,12 @@
     <string name="smart_based_on_page">Smart (based on page)</string>
     <string name="smart_based_on_page_and_theme">Smart (based on page and theme)</string>
     <string name="always_show_chapter_transition">Always show chapter transition</string>
+    <string name="pref_auto_scroll">Auto scroll</string>
+    <string name="pref_auto_scroll_controls">Show controls in the reader menu</string>
+    <string name="pref_auto_scroll_controls_summary">Scroll or turn pages on their own, until you touch the screen</string>
+    <string name="action_start_auto_scroll">Start auto scroll</string>
+    <string name="action_auto_scroll_faster">Faster</string>
+    <string name="action_auto_scroll_slower">Slower</string>
     <string name="if_disabled_transition_will_skip">If disabled, the transition page will be
         skipped if the next chapter is loaded</string>
     <string name="vertical_seekbar">Use vertical seekbar for</string>

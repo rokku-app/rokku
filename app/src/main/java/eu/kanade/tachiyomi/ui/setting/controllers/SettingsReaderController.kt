@@ -207,6 +207,16 @@ class SettingsReaderController : SettingsLegacyController() {
         }
 
         preferenceCategory {
+            titleRes = MR.strings.pref_auto_scroll
+
+            switchPreference {
+                bindTo(readerPreferences.autoScroll())
+                titleRes = MR.strings.pref_auto_scroll_controls
+                summaryRes = MR.strings.pref_auto_scroll_controls_summary
+            }
+        }
+
+        preferenceCategory {
             titleRes = MR.strings.paged
 
             intListPreference(activity) {
