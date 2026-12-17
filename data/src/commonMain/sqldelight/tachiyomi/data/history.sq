@@ -93,7 +93,9 @@ JOIN (
         C2.manga_id AS manga_id,
         C2._id AS history_chapter_id,
         MAX(H2.history_last_read) AS history_last_read
-    FROM chapters AS C2 JOIN history AS H2
+    -- CROSS JOIN keeps this order: walking the history and looking each chapter up is far cheaper than
+    -- walking every chapter to look for its history
+    FROM history AS H2 CROSS JOIN chapters AS C2
     ON C2._id = H2.history_chapter_id
     GROUP BY C2.manga_id
 ) AS max_last_read
@@ -118,42 +120,34 @@ SELECT  -- Recently read manga
     history.history_chapter_id AS history_chapter_id,
     history.history_last_read AS history_last_read,
     history.history_time_read AS history_time_read
-FROM (  -- Check if there's any unread chapters and whether to include read chapters
-    SELECT M2.*
-    FROM mangas AS M2
-    LEFT JOIN (
-        SELECT manga_id, COUNT(*) AS value
-        FROM chapters
-        WHERE read = 0
-        GROUP BY manga_id
-    ) AS unread
-    ON M2._id = unread.manga_id
-    WHERE (
-        :include_read = 0 OR unread.value > 0
-    )
-    GROUP BY M2._id
-    ORDER BY title
-) AS M
-JOIN chapters AS C
-ON M._id = C.manga_id
-JOIN history
-ON C._id = history.history_chapter_id
-JOIN (
+FROM (
     SELECT
         C2.manga_id AS manga_id,
         C2._id AS history_chapter_id,
         MAX(H2.history_last_read) AS history_last_read
-    FROM chapters AS C2 JOIN history AS H2
+    -- CROSS JOIN keeps this order: walking the history and looking each chapter up is far cheaper than
+    -- walking every chapter to look for its history
+    FROM history AS H2 CROSS JOIN chapters AS C2
     ON C2._id = H2.history_chapter_id
     GROUP BY C2.manga_id
 ) AS max_last_read  -- Most recent chapters
-ON C.manga_id = max_last_read.manga_id
-AND max_last_read.history_chapter_id = history.history_chapter_id
-AND max_last_read.history_last_read > 0
+JOIN chapters AS C
+ON C._id = max_last_read.history_chapter_id
+JOIN history
+ON C._id = history.history_chapter_id
+JOIN mangas AS M
+ON M._id = C.manga_id
 LEFT JOIN excluded_scanlators AS ES
 ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
-WHERE lower(title) LIKE '%' || :search || '%'
+WHERE max_last_read.history_last_read > 0
+AND lower(title) LIKE '%' || :search || '%'
+AND (
+    :include_read = 0 OR EXISTS (
+        SELECT 1 FROM chapters AS unread
+        WHERE unread.manga_id = M._id AND unread.read = 0
+    )
+)
 AND (
     :apply_filter = 0 OR ES.scanlator IS NULL
 )
@@ -167,10 +161,7 @@ SELECT
     NULL AS history_chapter_id,
     C.date_fetch AS history_last_read,
     NULL AS history_time_read
-FROM mangas AS M
-JOIN chapters AS C
-ON M._id = C.manga_id
-JOIN (
+FROM (
     SELECT
         C2.manga_id,
         C2._id,
@@ -180,12 +171,14 @@ JOIN (
     WHERE C2.read = 0
     GROUP BY C2.manga_id
 ) AS newest_chapter
-ON C.manga_id = newest_chapter.manga_id
+JOIN chapters AS C
+ON C._id = newest_chapter._id
+JOIN mangas AS M
+ON M._id = C.manga_id
 LEFT JOIN excluded_scanlators AS ES
 ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
 WHERE favorite = 1
-AND C._id = newest_chapter._id
 AND C.date_fetch > M.date_added
 AND lower(title) LIKE '%' || :search || '%'
 AND (
