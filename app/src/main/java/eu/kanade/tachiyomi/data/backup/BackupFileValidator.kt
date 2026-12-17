@@ -2,9 +2,11 @@ package eu.kanade.tachiyomi.data.backup
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.source.SourceManager
-import eu.kanade.tachiyomi.util.BackupUtil
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.protobuf.ProtoNumber
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.util.lang.getString
@@ -21,8 +23,11 @@ class BackupFileValidator(
      * @return List of missing sources or missing trackers.
      */
     fun validate(context: Context, uri: Uri): Results {
+        val trackerIds = mutableSetOf<Long>()
         val backup = try {
-            BackupUtil.decodeBackup(context, uri)
+            BackupDecoder(context).decodeMetadata(uri, TrackedManga.serializer()) { manga ->
+                manga.tracking.mapTo(trackerIds) { it.syncId.toLong() }
+            }.backup
         } catch (e: Exception) {
             throw IllegalStateException(e)
         }
@@ -33,11 +38,7 @@ class BackupFileValidator(
             .map { sourceManager.getOrStub(it.key).name }
             .sorted()
 
-        val trackers = backup.backupManga
-            .flatMap { it.tracking }
-            .map { it.syncId.toLong() }
-            .distinct()
-        val missingTrackers = trackers
+        val missingTrackers = trackerIds
             .mapNotNull { trackManager.getService(it) }
             .filter { !it.isLogged }
             .map { context.getString(it.nameRes()) }
@@ -47,4 +48,10 @@ class BackupFileValidator(
     }
 
     data class Results(val missingSources: List<String>, val missingTrackers: List<String>)
+
+    // Only the field validation reads, so decoding skips the rest of each entry
+    @Serializable
+    private class TrackedManga(
+        @ProtoNumber(18) val tracking: List<BackupTracking> = emptyList(),
+    )
 }

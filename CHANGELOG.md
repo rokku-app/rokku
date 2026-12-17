@@ -15,6 +15,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Changes
 - Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty
+- Creating, checking and restoring backups now reads and writes one library entry at a time instead of holding the whole backup in memory, so large libraries no longer risk running out of memory
 
 ### Fixes
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku

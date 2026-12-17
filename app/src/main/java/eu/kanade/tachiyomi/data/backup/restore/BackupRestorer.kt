@@ -2,14 +2,17 @@ package eu.kanade.tachiyomi.data.backup.restore
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
+import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesBackupRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionReposBackupRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaBackupRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceBackupRestorer
-import eu.kanade.tachiyomi.util.BackupUtil
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -28,6 +31,7 @@ class BackupRestorer(
     private val mangaBackupRestorer: MangaBackupRestorer = MangaBackupRestorer(),
     private val preferenceBackupRestorer: PreferenceBackupRestorer = PreferenceBackupRestorer(context),
     private val extensionReposBackupRestorer: ExtensionReposBackupRestorer = ExtensionReposBackupRestorer(),
+    private val backupDecoder: BackupDecoder = BackupDecoder(context),
 ) {
     companion object {
         private const val RESTORE_CHUNK_SIZE = 100
@@ -58,9 +62,9 @@ class BackupRestorer(
     }
 
     private suspend fun performRestore(uri: Uri, options: RestoreOptions) {
-        val backup = BackupUtil.decodeBackup(context, uri)
+        val (entryCount, backup) = backupDecoder.decodeMetadata(uri)
 
-        restoreAmount = (if (options.libraryEntries) backup.backupManga.size else 0) +
+        restoreAmount = (if (options.libraryEntries) entryCount else 0) +
             listOf(options.categories, options.appPrefs, options.sourcePrefs, options.extensionRepos).count { it }
 
         sourceMapping = backup.backupSources.associate { it.sourceId to it.name }
@@ -98,33 +102,46 @@ class BackupRestorer(
 
             // Restore individual manga
             if (options.libraryEntries) {
-                backup.backupManga.chunked(RESTORE_CHUNK_SIZE).forEach { chunk ->
-                    var lastTitle = ""
-                    handler.await(inTransaction = true) {
-                        chunk.forEach {
-                            ensureActive()
-                            mangaBackupRestorer.restoreManga(
-                                it,
-                                backup.backupCategories,
-                                onComplete = { manga ->
-                                    restoreProgress += 1
-                                    lastTitle = manga.title
-                                },
-                                onError = { manga, e ->
-                                    val sourceName = sourceMapping[manga.source] ?: manga.source.toString()
-                                    errors.add(Date() to "${manga.title} [$sourceName]: ${e.message}")
-                                },
-                            )
-                        }
+                val chunk = mutableListOf<BackupManga>()
+                backupDecoder.decodeEntries(uri).collect { manga ->
+                    chunk += manga
+                    if (chunk.size == RESTORE_CHUNK_SIZE) {
+                        restoreMangaChunk(chunk, backup.backupCategories)
+                        chunk.clear()
                     }
-                    // Only post one notification update per chunk instead of per manga: repeatedly
-                    // hitting NotificationManager (a Binder IPC, rate-limited by the OS) dominates
-                    // restore time once the manga themselves are restored in batched transactions.
-                    showRestoreProgress(restoreProgress, restoreAmount, lastTitle)
                 }
+                if (chunk.isNotEmpty()) restoreMangaChunk(chunk, backup.backupCategories)
             }
         }
         // TODO: optionally trigger online library + tracker update
+    }
+
+    private suspend fun restoreMangaChunk(
+        chunk: List<BackupManga>,
+        backupCategories: List<BackupCategory>,
+    ) {
+        var lastTitle = ""
+        handler.await(inTransaction = true) {
+            chunk.forEach {
+                currentCoroutineContext().ensureActive()
+                mangaBackupRestorer.restoreManga(
+                    it,
+                    backupCategories,
+                    onComplete = { manga ->
+                        restoreProgress += 1
+                        lastTitle = manga.title
+                    },
+                    onError = { manga, e ->
+                        val sourceName = sourceMapping[manga.source] ?: manga.source.toString()
+                        errors.add(Date() to "${manga.title} [$sourceName]: ${e.message}")
+                    },
+                )
+            }
+        }
+        // Only post one notification update per chunk instead of per manga: repeatedly
+        // hitting NotificationManager (a Binder IPC, rate-limited by the OS) dominates
+        // restore time once the manga themselves are restored in batched transactions.
+        showRestoreProgress(restoreProgress, restoreAmount, lastTitle)
     }
 
     /**

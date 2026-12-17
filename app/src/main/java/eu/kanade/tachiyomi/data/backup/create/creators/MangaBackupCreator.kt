@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import eu.kanade.tachiyomi.data.library.CustomMangaManager
 import eu.kanade.tachiyomi.domain.manga.models.Manga
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.data.DatabaseHandler
@@ -25,14 +27,18 @@ class MangaBackupCreator(
     private val getTrack: GetTrack = Injekt.get(),
     private val getExcludedScanlators: GetExcludedScanlators = Injekt.get(),
 ) {
-    suspend operator fun invoke(mangas: List<Manga>, options: BackupOptions): List<BackupManga> {
+    /**
+     * Builds the entries a chunk at a time, so only one chunk's chapters are held at once.
+     */
+    operator fun invoke(mangas: List<Manga>, options: BackupOptions): Flow<BackupManga> = flow {
         // Wrapping each chunk in a transaction keeps every query in it on the same transaction
         // thread instead of dispatching (and context-switching) to the query dispatcher one
         // query at a time, which otherwise dominates backup creation time for large libraries.
-        return mangas.chunked(BACKUP_CHUNK_SIZE).flatMap { chunk ->
-            handler.await(inTransaction = true) {
+        mangas.chunked(BACKUP_CHUNK_SIZE).forEach { chunk ->
+            val entries = handler.await(inTransaction = true) {
                 chunk.map { backupManga(it, options) }
             }
+            entries.forEach { emit(it) }
         }
     }
 
