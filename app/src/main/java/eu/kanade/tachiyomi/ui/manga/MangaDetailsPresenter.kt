@@ -55,6 +55,7 @@ import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.chapter.ChapterFilter
 import eu.kanade.tachiyomi.util.chapter.ChapterSort
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil
+import eu.kanade.tachiyomi.util.chapter.filterAutoDownloadsByScanlatorPriority
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithTrackServiceTwoWay
 import eu.kanade.tachiyomi.util.chapter.updateTrackChapterMarkedAsRead
@@ -100,10 +101,12 @@ import yokai.domain.library.custom.model.CustomMangaInfo
 import yokai.domain.manga.interactor.GetExcludedScanlators
 import yokai.domain.manga.interactor.GetManga
 import yokai.domain.manga.interactor.GetRelatedMangaCache
+import yokai.domain.manga.interactor.GetScanlatorPriority
 import yokai.domain.manga.interactor.InsertManga
 import yokai.domain.manga.interactor.InvalidateRelatedMangaCache
 import yokai.domain.manga.interactor.SetExcludedScanlators
 import yokai.domain.manga.interactor.SetRelatedMangaCache
+import yokai.domain.manga.interactor.SetScanlatorPriority
 import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.manga.models.MangaUpdate
 import yokai.domain.manga.models.cover
@@ -142,6 +145,8 @@ class MangaDetailsPresenter(
     private val updateManga: UpdateManga by injectLazy()
     private val setExcludedScanlators: SetExcludedScanlators by injectLazy()
     private val getExcludedScanlators: GetExcludedScanlators by injectLazy()
+    private val getScanlatorPriority: GetScanlatorPriority by injectLazy()
+    private val setScanlatorPriority: SetScanlatorPriority by injectLazy()
     private val sourcePreferences: SourcePreferences by injectLazy()
     private val uiPreferences: UiPreferences by injectLazy()
     private val getRelatedMangaCache: GetRelatedMangaCache by injectLazy()
@@ -208,6 +213,8 @@ class MangaDetailsPresenter(
 
     var allChapterScanlators: Set<String> = emptySet()
     var excludedScanlators: Set<String> = emptySet()
+        private set
+    var scanlatorPriority: List<String> = emptyList()
         private set
 
     var allCategories: List<Category> = emptyList()
@@ -433,6 +440,7 @@ class MangaDetailsPresenter(
 
     private suspend fun getChapters(queue: List<Download> = downloadManager.queueState.value) {
         excludedScanlators = getExcludedScanlators.await(mangaId)
+        scanlatorPriority = getScanlatorPriority.await(mangaId)
         val chapters = getChapter.awaitAll(mangaId, isScanlatorFiltered()).map { it.toModel() }
         allChapters = if (!isScanlatorFiltered()) chapters else getChapter.awaitAll(mangaId, false).map { it.toModel() }
 
@@ -705,10 +713,10 @@ class MangaDetailsPresenter(
         val (added, removed) = syncChaptersWithSource(networkChapters, manga, source)
         if (added.isNotEmpty()) {
             if (manga.shouldDownloadNewChapters(preferences) && manualFetch) {
-                downloadChapters(
-                    added.sortedBy { it.chapter_number }
-                        .map { it.toModel() },
-                )
+                val toDownload = filterAutoDownloadsByScanlatorPriority(manga, added.sortedBy { it.chapter_number })
+                if (toDownload.isNotEmpty()) {
+                    downloadChapters(toDownload.map { it.toModel() })
+                }
             }
             view?.view?.context?.let { mangaShortcutManager.updateShortcuts(it) }
         }
@@ -1013,6 +1021,13 @@ class MangaDetailsPresenter(
                 if (filteredScanlators.size == allChapterScanlators.size) emptySet() else filteredScanlators,
             )
             asyncUpdateMangaAndChapters(true)
+        }
+    }
+
+    fun setScanlatorPriority(scanlators: List<String>) {
+        scanlatorPriority = scanlators
+        presenterScope.launchNonCancellableIO {
+            setScanlatorPriority.await(mangaId, scanlators)
         }
     }
 

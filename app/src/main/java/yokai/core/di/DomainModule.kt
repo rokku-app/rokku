@@ -10,6 +10,7 @@ import yokai.data.libraryUpdateError.LibraryUpdateErrorRepositoryImpl
 import yokai.data.manga.ExcludedScanlatorsRepositoryImpl
 import yokai.data.manga.MangaRepositoryImpl
 import yokai.data.manga.RelatedMangaCacheRepositoryImpl
+import yokai.data.manga.ScanlatorPriorityRepositoryImpl
 import yokai.data.source.browse.filter.SavedSearchRepositoryImpl
 import yokai.data.track.TrackRepositoryImpl
 import yokai.domain.category.CategoryRepository
@@ -44,14 +45,17 @@ import yokai.domain.libraryUpdateError.LibraryUpdateErrorRepository
 import yokai.domain.manga.ExcludedScanlatorsRepository
 import yokai.domain.manga.MangaRepository
 import yokai.domain.manga.RelatedMangaCacheRepository
+import yokai.domain.manga.ScanlatorPriorityRepository
 import yokai.domain.manga.interactor.GetExcludedScanlators
 import yokai.domain.manga.interactor.GetLibraryManga
 import yokai.domain.manga.interactor.GetManga
 import yokai.domain.manga.interactor.GetRelatedMangaCache
+import yokai.domain.manga.interactor.GetScanlatorPriority
 import yokai.domain.manga.interactor.InsertManga
 import yokai.domain.manga.interactor.InvalidateRelatedMangaCache
 import yokai.domain.manga.interactor.SetExcludedScanlators
 import yokai.domain.manga.interactor.SetRelatedMangaCache
+import yokai.domain.manga.interactor.SetScanlatorPriority
 import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.recents.interactor.GetRecents
 import yokai.domain.source.browse.filter.FilterSerializer
@@ -96,6 +100,10 @@ fun domainModule() = module {
     single<ExcludedScanlatorsRepository> { ExcludedScanlatorsRepositoryImpl(get()) }
     factory { GetExcludedScanlators(get()) }
     factory { SetExcludedScanlators(get()) }
+
+    single<ScanlatorPriorityRepository> { ScanlatorPriorityRepositoryImpl(get()) }
+    factory { GetScanlatorPriority(get()) }
+    factory { SetScanlatorPriority(get()) }
 
     single<RelatedMangaCacheRepository> { RelatedMangaCacheRepositoryImpl(get()) }
     factory { GetRelatedMangaCache(get()) }

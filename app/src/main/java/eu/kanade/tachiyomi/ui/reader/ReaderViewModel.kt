@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.chapter.ChapterFilter
 import eu.kanade.tachiyomi.util.chapter.ChapterSort
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.preferredChapterName
+import eu.kanade.tachiyomi.util.chapter.filterAutoDownloadsByScanlatorPriority
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.chapter.updateTrackChapterRead
 import eu.kanade.tachiyomi.util.isLocal
@@ -81,6 +82,7 @@ import yokai.domain.history.interactor.GetHistory
 import yokai.domain.history.interactor.UpsertHistory
 import yokai.domain.library.LibraryPreferences
 import yokai.domain.manga.interactor.GetManga
+import yokai.domain.manga.interactor.GetScanlatorPriority
 import yokai.domain.manga.interactor.InsertManga
 import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.manga.models.MangaUpdate
@@ -107,6 +109,7 @@ class ReaderViewModel(
 ) : ViewModel() {
     private val getCategories: GetCategories by injectLazy()
     private val getChapter: GetChapter by injectLazy()
+    private val getScanlatorPriority: GetScanlatorPriority by injectLazy()
     private val insertChapter: InsertChapter by injectLazy()
     private val updateChapter: UpdateChapter by injectLazy()
     private val getManga: GetManga by injectLazy()
@@ -164,6 +167,8 @@ class ReaderViewModel(
     }
 
     private lateinit var chapterList: List<ReaderChapter>
+
+    private var scanlatorPriority: List<String> = emptyList()
 
     private var chapterItems = emptyList<ReaderChapterItem>()
 
@@ -254,6 +259,7 @@ class ReaderViewModel(
                     val context = Injekt.get<Application>()
                     loader = ChapterLoader(context, downloadManager, downloadProvider, manga, source)
 
+                    scanlatorPriority = getScanlatorPriority.await(manga.id!!)
                     chapterList = getChapterList()
                     loadChapter(loader!!, chapterList!!.first { chapterId == it.chapter.id })
                     Result.success(true)
@@ -278,7 +284,7 @@ class ReaderViewModel(
             ?: error("Requested chapter of id $chapterId not found in chapter list")
 
         val chaptersForReader =
-            chapterFilter.filterChaptersForReader(dbChapters, manga, selectedChapter)
+            chapterFilter.filterChaptersForReader(dbChapters, manga, selectedChapter, scanlatorPriority)
         val chapterSort = ChapterSort(manga, chapterFilter, preferences)
         return chaptersForReader.sortedWith(chapterSort.sortComparator(true)).map(::ReaderChapter)
     }
@@ -292,6 +298,7 @@ class ReaderViewModel(
                 dbChapters,
                 filterForReader = true,
                 currentChapter = getCurrentChapter()?.chapter,
+                scanlatorPriority = scanlatorPriority,
             ).map {
                 ReaderChapterItem(
                     it,
@@ -570,7 +577,8 @@ class ReaderViewModel(
     }
 
     private suspend fun downloadAutoNextChapters(choice: Int, nextChapterId: Long?) {
-        val chaptersToDownload = getNextUnreadChaptersSorted(nextChapterId).take(choice - 1)
+        val chaptersToDownload = filterAutoDownloadsByScanlatorPriority(manga!!, getNextUnreadChaptersSorted(nextChapterId))
+            .take(choice - 1)
         if (chaptersToDownload.isNotEmpty()) {
             downloadChapters(chaptersToDownload)
         }

@@ -16,12 +16,14 @@ class ChapterSort(val manga: Manga, val chapterFilter: ChapterFilter = Injekt.ge
         andFiltered: Boolean = true,
         filterForReader: Boolean = false,
         currentChapter: T? = null,
+        scanlatorPriority: List<String> = emptyList(),
     ): List<T> {
         val chapters = when {
             filterForReader -> chapterFilter.filterChaptersForReader(
                 rawChapters,
                 manga,
                 currentChapter,
+                scanlatorPriority,
             )
 
             andFiltered -> chapterFilter.filterChapters(rawChapters, manga)

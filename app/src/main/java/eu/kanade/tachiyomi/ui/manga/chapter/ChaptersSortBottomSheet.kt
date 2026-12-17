@@ -161,6 +161,13 @@ class ChaptersSortBottomSheet(controller: MangaDetailsController) :
             binding.chapterFilterLayout.resetAsDefaultFilter.isInvisible = true
         }
         binding.filterGroupsButton.isVisible = presenter.allChapterScanlators.size > 1
+        binding.preferredGroupsButton.isVisible = presenter.allChapterScanlators.size > 1
+        binding.preferredGroupsButton.setOnClickListener {
+            val shownScanlators = presenter.allChapterScanlators - presenter.excludedScanlators
+            ScanlatorPriorityDialog(activity, presenter.scanlatorPriority, shownScanlators) {
+                presenter.setScanlatorPriority(it)
+            }.show()
+        }
 
         binding.filterGroupsButton.setOnClickListener {
             val scanlators = presenter.allChapterScanlators.toList()

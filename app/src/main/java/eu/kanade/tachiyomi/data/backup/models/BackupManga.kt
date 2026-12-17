@@ -62,6 +62,9 @@ data class BackupManga(
 
     // Same field number as Mihon's `nextUpdate` (epoch millis, 0 when unknown)
     @ProtoNumber(113) var nextUpdate: Long = 0,
+
+    // Rokku specific values, numbered far above the other forks' ranges
+    @ProtoNumber(1000) var scanlatorPriority: List<String> = emptyList(),
 ) {
     fun getMangaImpl(): MangaImpl {
         return MangaImpl(

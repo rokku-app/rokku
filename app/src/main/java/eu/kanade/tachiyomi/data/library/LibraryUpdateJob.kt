@@ -48,6 +48,7 @@ import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.util.chapter.filterAutoDownloadsByScanlatorPriority
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithTrackServiceTwoWay
 import eu.kanade.tachiyomi.util.isLocal
@@ -484,11 +485,14 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 val unreadNewChapters = newChapters.first.filterNot { it.read }
                 if (unreadNewChapters.isNotEmpty()) {
                     if (shouldDownload) {
-                        downloadChapters(
+                        val toDownload = filterAutoDownloadsByScanlatorPriority(
                             manga.manga,
                             unreadNewChapters.sortedBy { it.chapter_number },
                         )
-                        hasDownloads = true
+                        if (toDownload.isNotEmpty()) {
+                            downloadChapters(manga.manga, toDownload)
+                            hasDownloads = true
+                        }
                     }
                     newUpdates[manga] =
                         unreadNewChapters.sortedBy { it.chapter_number }.toTypedArray()

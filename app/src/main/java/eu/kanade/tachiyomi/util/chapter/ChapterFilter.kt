@@ -44,7 +44,12 @@ class ChapterFilter(val preferences: PreferencesHelper = Injekt.get(), val downl
     }
 
     /** filter chapters for the reader */
-    fun <T : Chapter> filterChaptersForReader(chapters: List<T>, manga: Manga, selectedChapter: T? = null): List<T> {
+    fun <T : Chapter> filterChaptersForReader(
+        chapters: List<T>,
+        manga: Manga,
+        selectedChapter: T? = null,
+        scanlatorPriority: List<String> = emptyList(),
+    ): List<T> {
         var filteredChapters = chapters
         // if filter prefs aren't enabled don't even filter
         if (!preferences.skipRead().get() && !preferences.skipFiltered().get() && !preferences.skipDupe().get()) {
@@ -70,7 +75,7 @@ class ChapterFilter(val preferences: PreferencesHelper = Injekt.get(), val downl
                                     ?: return@find false
                             mainScans.any { scanlator -> currScans.contains(scanlator) }
                         }
-                        ?: chapters.first()
+                        ?: chapters.minBy { scanlatorRank(it.scanlator, scanlatorPriority) }
                 }
         }
 

@@ -16,6 +16,7 @@ import yokai.domain.category.interactor.GetCategories
 import yokai.domain.chapter.interactor.GetChapter
 import yokai.domain.history.interactor.GetHistory
 import yokai.domain.manga.interactor.GetExcludedScanlators
+import yokai.domain.manga.interactor.GetScanlatorPriority
 import yokai.domain.track.interactor.GetTrack
 
 class MangaBackupCreator(
@@ -26,6 +27,7 @@ class MangaBackupCreator(
     private val getHistory: GetHistory = Injekt.get(),
     private val getTrack: GetTrack = Injekt.get(),
     private val getExcludedScanlators: GetExcludedScanlators = Injekt.get(),
+    private val getScanlatorPriority: GetScanlatorPriority = Injekt.get(),
 ) {
     /**
      * Builds the entries a chunk at a time, so only one chunk's chapters are held at once.
@@ -60,6 +62,7 @@ class MangaBackupCreator(
         mangaObject.excludedScanlators = manga.id?.let { getExcludedScanlators.await(it) }
             ?.toList()
             .orEmpty()
+        mangaObject.scanlatorPriority = manga.id?.let { getScanlatorPriority.await(it) }.orEmpty()
 
         // Check if user wants chapter information in backup
         if (options.chapters) {

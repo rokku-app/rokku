@@ -100,6 +100,15 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/preferred_groups_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:text="@string/preferred_groups"
+                android:textAlignment="center" />
+
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/hide_titles"
                 android:layout_width="match_parent"

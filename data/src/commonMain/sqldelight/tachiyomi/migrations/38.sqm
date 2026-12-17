@@ -1,0 +1,9 @@
+CREATE TABLE scanlator_priority(
+    manga_id INTEGER NOT NULL,
+    scanlator TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX scanlator_priority_manga_id_scanlator_unique_index ON scanlator_priority(manga_id, scanlator);

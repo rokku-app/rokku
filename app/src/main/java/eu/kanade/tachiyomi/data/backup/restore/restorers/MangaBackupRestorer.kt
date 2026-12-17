@@ -28,8 +28,10 @@ import yokai.domain.history.interactor.UpsertHistory
 import yokai.domain.library.custom.model.CustomMangaInfo
 import yokai.domain.manga.interactor.GetExcludedScanlators
 import yokai.domain.manga.interactor.GetManga
+import yokai.domain.manga.interactor.GetScanlatorPriority
 import yokai.domain.manga.interactor.InsertManga
 import yokai.domain.manga.interactor.SetExcludedScanlators
+import yokai.domain.manga.interactor.SetScanlatorPriority
 import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.track.interactor.GetTrack
 import yokai.domain.track.interactor.InsertTrack
@@ -47,6 +49,8 @@ class MangaBackupRestorer(
     private val updateManga: UpdateManga = Injekt.get(),
     private val setExcludedScanlators: SetExcludedScanlators = Injekt.get(),
     private val getExcludedScanlators: GetExcludedScanlators = Injekt.get(),
+    private val getScanlatorPriority: GetScanlatorPriority = Injekt.get(),
+    private val setScanlatorPriority: SetScanlatorPriority = Injekt.get(),
     private val getHistory: GetHistory = Injekt.get(),
     private val upsertHistory: UpsertHistory = Injekt.get(),
     private val getTrack: GetTrack = Injekt.get(),
@@ -118,6 +122,7 @@ class MangaBackupRestorer(
                     customManga,
                 )
             }
+            restoreScanlatorPriorityForManga(manga, backupManga.scanlatorPriority)
         } catch (e: Exception) {
             onError(manga, e)
         }
@@ -343,5 +348,12 @@ class MangaBackupRestorer(
         val currentExcluded = manga.id?.let { getExcludedScanlators.await(it) }.orEmpty()
         val actualList = currentExcluded + filteredScanlators
         MangaUtil.setScanlatorFilter(setExcludedScanlators, manga, actualList.toSet())
+    }
+
+    private suspend fun restoreScanlatorPriorityForManga(manga: Manga, backupPriority: List<String>) {
+        val mangaId = manga.id ?: return
+        if (backupPriority.isEmpty()) return
+        val current = getScanlatorPriority.await(mangaId)
+        setScanlatorPriority.await(mangaId, (current + backupPriority).distinct())
     }
 }
