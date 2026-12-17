@@ -41,6 +41,7 @@ import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.extension.ExtensionUpdateJob
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.UnmeteredSource
@@ -97,6 +98,10 @@ import yokai.i18n.MR
 import yokai.util.lang.getString
 import java.io.File
 import java.lang.ref.WeakReference
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.CancellationException
@@ -427,13 +432,19 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         var count = 0
         var hasDownloads = false
         val sourceObj = sourceManager.get(source) as? CatalogueSource ?: return false
+        var unreachableInARow = 0
         while (count < mangaToUpdateMap[source]!!.size) {
             val manga = mangaToUpdateMap[source]!![count]
-            val shouldDownload = manga.manga.shouldDownloadNewChapters(preferences)
-            if (updateMangaChapters(manga, this.count.andIncrement, sourceObj, shouldDownload)) {
-                hasDownloads = true
-            }
             count++
+            if (unreachableInARow >= SOURCE_UNREACHABLE_THRESHOLD) {
+                notifier.showProgressNotification(manga.manga, this.count.andIncrement, mangaToUpdate.size)
+                failedUpdates[manga.manga] = context.getString(MR.strings.source_unreachable_skipped)
+                continue
+            }
+            val shouldDownload = manga.manga.shouldDownloadNewChapters(preferences)
+            val result = updateMangaChapters(manga, this.count.andIncrement, sourceObj, shouldDownload)
+            if (result == MangaUpdateResult.UPDATED_WITH_DOWNLOADS) hasDownloads = true
+            unreachableInARow = if (result == MangaUpdateResult.SOURCE_UNREACHABLE) unreachableInARow + 1 else 0
         }
         mangaToUpdateMap[source] = emptyList()
         return hasDownloads
@@ -444,7 +455,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         progress: Int,
         source: CatalogueSource,
         shouldDownload: Boolean,
-    ): Boolean = coroutineScope {
+    ): MangaUpdateResult = coroutineScope {
         try {
             var hasDownloads = false
             ensureActive()
@@ -498,17 +509,26 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 }
             }
 
-            return@coroutineScope hasDownloads
+            return@coroutineScope if (hasDownloads) {
+                MangaUpdateResult.UPDATED_WITH_DOWNLOADS
+            } else {
+                MangaUpdateResult.UPDATED
+            }
         } catch (e: OutOfMemoryError) {
             throw e
         } catch (e: Throwable) {
-            if (e !is CancellationException) {
-                failedUpdates[manga.manga] = e.message ?: e::class.simpleName
-                Logger.e { "Failed updating: ${manga.manga.title}: $e" }
+            if (e is CancellationException) return@coroutineScope MangaUpdateResult.FAILED
+            failedUpdates[manga.manga] = e.message ?: e::class.simpleName
+            Logger.e { "Failed updating: ${manga.manga.title}: $e" }
+            return@coroutineScope if (e.isSourceUnreachable()) {
+                MangaUpdateResult.SOURCE_UNREACHABLE
+            } else {
+                MangaUpdateResult.FAILED
             }
-            return@coroutineScope false
         }
     }
+
+    private enum class MangaUpdateResult { UPDATED, UPDATED_WITH_DOWNLOADS, FAILED, SOURCE_UNREACHABLE }
 
     private fun downloadChapters(manga: Manga, chapters: List<Chapter>) {
         // We don't want to start downloading while the library is updating, because websites
@@ -725,6 +745,12 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         private const val MANGA_PER_SOURCE_QUEUE_WARNING_THRESHOLD = 60
 
         /**
+         * After this many entries in a row fail because their source can't be reached, the rest of that source is
+         * skipped for this update instead of each waiting for its own network timeout.
+         */
+        private const val SOURCE_UNREACHABLE_THRESHOLD = 3
+
+        /**
          * Key for category to update.
          */
         private const val KEY_CATEGORY = "category"
@@ -919,5 +945,17 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                     }
                 }
         }
+    }
+}
+
+/**
+ * Whether this failure means the source itself is down or refusing requests, rather than something wrong with one
+ * entry: no connection, a timeout, rate limiting or a server error.
+ */
+internal fun Throwable.isSourceUnreachable(): Boolean = generateSequence(this) { it.cause }.any {
+    when (it) {
+        is HttpException -> it.code == 429 || it.code in 500..599
+        is UnknownHostException, is ConnectException, is NoRouteToHostException, is SocketTimeoutException -> true
+        else -> false
     }
 }

@@ -15,6 +15,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added auto scroll to the reader: the long strip scrolls and the paged reader turns pages on its own, at a speed you set with the buttons in the reader menu, until you touch the screen (Settings > Reader > Auto scroll)
 
 ### Changes
+- Library updates now skip the rest of a source's entries after three in a row fail because the source can't be reached, instead of waiting for each one to time out; the skipped entries are listed with the update errors
 - Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty
 - Creating, checking and restoring backups now reads and writes one library entry at a time instead of holding the whole backup in memory, so large libraries no longer risk running out of memory
 

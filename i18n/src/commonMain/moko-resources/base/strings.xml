@@ -259,6 +259,7 @@
     <string name="skipped_reason_not_caught_up">Skipped because there are unread chapters</string>
     <string name="skipped_reason_not_started">Skipped because no chapters are read</string>
     <string name="skipped_reason_not_always_update">Skipped because series does not require updates</string>
+    <string name="source_unreachable_skipped">Skipped because its source failed to respond several times in a row during this update</string>
     <string name="skipped_reason_not_in_release_period">Skipped because no release was expected today</string>
     <string name="channel_errors">Errors</string>
     <string name="channel_skipped">Skipped</string>
