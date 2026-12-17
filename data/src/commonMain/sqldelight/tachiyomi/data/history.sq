@@ -8,6 +8,7 @@ CREATE TABLE history(
 );
 
 CREATE INDEX history_history_chapter_id_index ON history(history_chapter_id);
+CREATE INDEX history_history_last_read_index ON history(history_last_read);
 
 upsert:
 INSERT INTO history(history_chapter_id, history_last_read, history_time_read)
