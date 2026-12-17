@@ -41,7 +41,7 @@ fun getComicInfo(
         colorist = null,
         letterer = null,
         coverArtist = null,
-        translator = chapter.scanlator?.let { ComicInfo.Translator(it.stripNonValidXML1_0Characters()) },
+        translator = chapter.scanlator?.takeIf { it.isNotBlank() }?.let { ComicInfo.Translator(it.stripNonValidXML1_0Characters()) },
         genre = manga.genre?.let { ComicInfo.Genre(it.stripNonValidXML1_0Characters()) },
         tags = null,
         web = ComicInfo.Web(urls.joinToString(" ")),

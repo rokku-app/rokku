@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.manga.chapter
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -12,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.databinding.ScanlatorPriorityDialogBinding
 import eu.kanade.tachiyomi.databinding.ScanlatorPriorityItemBinding
+import eu.kanade.tachiyomi.util.chapter.NO_SCANLATOR
 import eu.kanade.tachiyomi.util.chapter.mergeScanlatorPriority
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.getResourceColor
@@ -23,6 +25,9 @@ import yokai.i18n.MR
 import yokai.util.lang.getString
 import android.R as AR
 
+fun Context.scanlatorDisplayName(key: String): String =
+    if (key.isBlank()) getString(MR.strings.no_scanlator_group) else key
+
 class ScanlatorPriorityDialog(
     private val activity: Activity,
     private val savedPriority: List<String>,
@@ -31,7 +36,8 @@ class ScanlatorPriorityDialog(
 ) {
     private val order: MutableList<String> = (
         savedPriority.filter { it in scanlators } +
-            scanlators.filterNot { it in savedPriority }.sortedWith(String.CASE_INSENSITIVE_ORDER)
+            scanlators.filterNot { it in savedPriority }
+                .sortedWith(compareBy<String> { it == NO_SCANLATOR }.thenBy(String.CASE_INSENSITIVE_ORDER) { it })
         ).toMutableList()
 
     private val binding = ScanlatorPriorityDialogBinding.inflate(activity.layoutInflater)
@@ -104,7 +110,7 @@ class ScanlatorPriorityDialog(
                 .apply { setUp() }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
-            holder.itemBinding.name.text = order[position]
+            holder.itemBinding.name.text = activity.scanlatorDisplayName(order[position])
             holder.itemBinding.dragHandle.isEnabled = isEnabled
             holder.bindPosition(position)
         }

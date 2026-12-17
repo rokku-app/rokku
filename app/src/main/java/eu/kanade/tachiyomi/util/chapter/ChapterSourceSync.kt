@@ -103,6 +103,7 @@ suspend fun syncChaptersWithSource(
         if (source is HttpSource) {
             source.prepareNewChapter(chapter, manga)
         }
+        chapter.scanlator = chapter.scanlator.scanlatorKey()
         chapter.chapter_number =
             ChapterRecognition.parseChapterNumber(chapter.name, manga.title, chapter.chapter_number)
 
@@ -201,7 +202,7 @@ suspend fun syncChaptersWithSource(
     // A first fetch lists the back catalogue, and chapters coming back under a deleted number were out already
     val foundRelease = dbChapters.isNotEmpty() &&
         toAdd.any { chapter ->
-            chapter.scanlator !in filteredScanlators &&
+            chapter.scanlator.scanlatorKey() !in filteredScanlators &&
                 !(chapter.isRecognizedNumber && chapter.chapter_number in deletedChapterNumbers)
         }
 
@@ -265,7 +266,7 @@ suspend fun syncChaptersWithSource(
 
     return Pair(
         updatedToAdd.filterNot {
-            it.url in changedOrDuplicateReadUrls || it.scanlator in filteredScanlators
+            it.url in changedOrDuplicateReadUrls || it.scanlator.scanlatorKey() in filteredScanlators
         },
         toDelete.filterNot { it.url in changedOrDuplicateReadUrls },
     )
@@ -391,7 +392,7 @@ internal fun chaptersAfterSync(
     val kept = dbChapters.filter { it.id !in deletedIds }.map { chapter ->
         newUploadDates[chapter.id]?.let { date -> chapter.copy().apply { date_upload = date } } ?: chapter
     }
-    return (kept + added).filter { it.scanlator !in excludedScanlators }
+    return (kept + added).filter { it.scanlator.scanlatorKey() !in excludedScanlators }
 }
 
 // checks if the chapter in db needs updated

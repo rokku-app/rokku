@@ -9,14 +9,23 @@ import yokai.domain.chapter.interactor.GetChapter
 import yokai.domain.manga.interactor.GetScanlatorPriority
 
 /**
+ * How a chapter without a scanlator is stored, the same as in Mihon, so the excluded and preferred
+ * groups can match it like any other group.
+ */
+const val NO_SCANLATOR = ""
+
+fun String?.scanlatorKey(): String = if (isNullOrBlank()) NO_SCANLATOR else this
+
+/**
  * Position of [scanlator] in [priority]; groups not on the list share the last place. A chapter
  * credited to several groups takes the best place among them.
  */
 fun scanlatorRank(scanlator: String?, priority: List<String>): Int {
-    if (scanlator.isNullOrBlank()) return priority.size
-    val exact = priority.indexOf(scanlator)
+    val key = scanlator.scanlatorKey()
+    val exact = priority.indexOf(key)
     if (exact >= 0) return exact
-    return scanlator.split(ChapterUtil.scanlatorSeparator)
+    if (key.isBlank()) return priority.size
+    return key.split(ChapterUtil.scanlatorSeparator)
         .map { priority.indexOf(it.trim()) }
         .filter { it >= 0 }
         .minOrNull()

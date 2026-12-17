@@ -1,0 +1,4 @@
+-- Chapters without a scanlator are stored as '' (as in Mihon), so they can be excluded like any other group
+UPDATE chapters
+SET scanlator = ''
+WHERE scanlator IS NULL OR trim(scanlator) = '';

@@ -3,6 +3,7 @@ package yokai.data.chapter
 import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.MangaChapter
+import eu.kanade.tachiyomi.util.chapter.scanlatorKey
 import eu.kanade.tachiyomi.util.system.toInt
 import kotlinx.coroutines.flow.Flow
 import yokai.data.DatabaseHandler
@@ -137,7 +138,7 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
                     mangaId = update.mangaId,
                     url = update.url,
                     name = update.name,
-                    scanlator = update.scanlator,
+                    scanlator = update.scanlator?.scanlatorKey(),
                     read = update.read,
                     bookmark = update.bookmark,
                     lastPageRead = update.lastPageRead,
@@ -160,7 +161,7 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
                 mangaId = chapter.manga_id!!,
                 url = chapter.url,
                 name = chapter.name,
-                scanlator = chapter.scanlator,
+                scanlator = chapter.scanlator.scanlatorKey(),
                 read = chapter.read,
                 bookmark = chapter.bookmark,
                 lastPageRead = chapter.last_page_read.toLong(),
@@ -182,7 +183,7 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
                     mangaId = chapter.manga_id!!,
                     url = chapter.url,
                     name = chapter.name,
-                    scanlator = chapter.scanlator,
+                    scanlator = chapter.scanlator.scanlatorKey(),
                     read = chapter.read,
                     bookmark = chapter.bookmark,
                     lastPageRead = chapter.last_page_read.toLong(),

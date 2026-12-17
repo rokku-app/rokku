@@ -14,6 +14,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added each extension repo's icon to the repo list, when the repo provides one
 - Added auto scroll to the reader: the long strip scrolls and the paged reader turns pages on its own, at a speed you set with the buttons in the reader menu, until you touch the screen (Settings > Reader > Auto scroll)
 - Added preferred scanlator groups to the chapter filter sheet: rank a manga's groups and automatic downloads get only one version of each chapter, from the highest ranked group that has it, falling back to another group instead of skipping the chapter
+- Added "Chapters with no group listed" to the scanlator group filter and the preferred groups, so chapters without a group can be hidden or ranked like any other group
 
 ### Changes
 - Library updates now skip the rest of a source's entries after three in a row fail because the source can't be reached, instead of waiting for each one to time out; the skipped entries are listed with the update errors

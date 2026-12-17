@@ -56,6 +56,7 @@ import eu.kanade.tachiyomi.util.chapter.ChapterFilter
 import eu.kanade.tachiyomi.util.chapter.ChapterSort
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil
 import eu.kanade.tachiyomi.util.chapter.filterAutoDownloadsByScanlatorPriority
+import eu.kanade.tachiyomi.util.chapter.scanlatorKey
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithTrackServiceTwoWay
 import eu.kanade.tachiyomi.util.chapter.updateTrackChapterMarkedAsRead
@@ -446,7 +447,7 @@ class MangaDetailsPresenter(
 
         // Find downloaded chapters
         setDownloadedChapters(chapters, queue)
-        allChapterScanlators = allChapters.mapNotNull { it.chapter.scanlator }.toSet()
+        allChapterScanlators = allChapters.map { it.chapter.scanlator.scanlatorKey() }.toSet()
 
         this.chapters = applyChapterFilters(chapters)
     }

@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.data.database.models.hideChapterTitle
 import eu.kanade.tachiyomi.databinding.ChapterSortBottomSheetBinding
 import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
+import eu.kanade.tachiyomi.util.chapter.NO_SCANLATOR
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.materialAlertDialog
 import eu.kanade.tachiyomi.util.system.rootWindowInsetsCompat
@@ -170,7 +171,7 @@ class ChaptersSortBottomSheet(controller: MangaDetailsController) :
         }
 
         binding.filterGroupsButton.setOnClickListener {
-            val scanlators = presenter.allChapterScanlators.toList()
+            val scanlators = presenter.allChapterScanlators.sortedBy { it == NO_SCANLATOR }
             val filteredScanlators =
                 presenter.excludedScanlators
                     .filter { it in scanlators }
@@ -178,7 +179,7 @@ class ChaptersSortBottomSheet(controller: MangaDetailsController) :
             val preselected = scanlators.map { it in filteredScanlators }.toBooleanArray()
             var alertDialog: AlertDialog? = null
             activity.materialAlertDialog()
-                .setNegativeStateItems(scanlators, preselected) { _, pos, checked ->
+                .setNegativeStateItems(scanlators.map { activity.scanlatorDisplayName(it) }, preselected) { _, pos, checked ->
                     if (checked) {
                         filteredScanlators.add(scanlators[pos])
                     } else {

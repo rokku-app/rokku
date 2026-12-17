@@ -64,7 +64,8 @@ data class BackupChapter(
         ) = BackupChapter(
             url = url,
             name = name,
-            scanlator = scanlator,
+            // Older Rokku versions and other forks store a missing scanlator as null
+            scanlator = scanlator?.ifBlank { null },
             read = read,
             bookmark = bookmark,
             lastPageRead = lastPageRead.toInt(),

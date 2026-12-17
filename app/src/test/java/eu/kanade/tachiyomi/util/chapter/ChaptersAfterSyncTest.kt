@@ -63,4 +63,14 @@ class ChaptersAfterSyncTest {
 
         assertEquals(listOf("b", "d"), result.map { it.url })
     }
+
+    @Test
+    fun `excluding the empty key leaves out chapters with a missing or blank scanlator`() {
+        val db = listOf(chapter(1, "a"), chapter(2, "b", scanlator = " "), chapter(3, "c", scanlator = "Shown"))
+        val added = listOf(chapter(null, "d", scanlator = ""))
+
+        val result = chaptersAfterSync(db, emptyList(), emptyList(), added, setOf(NO_SCANLATOR))
+
+        assertEquals(listOf("c"), result.map { it.url })
+    }
 }

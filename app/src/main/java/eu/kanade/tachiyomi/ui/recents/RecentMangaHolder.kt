@@ -358,7 +358,7 @@ class RecentMangaHolder(
         val item = originalItem ?: adapter.getItem(bindingAdapterPosition) as? RecentMangaItem ?: return
         val originalText = binding.body.text.toString()
         binding.body.maxLines = 2
-        val scanlator = item.chapter.scanlator ?: return
+        val scanlator = item.chapter.scanlator?.takeIf { it.isNotBlank() } ?: return
         if (add) {
             if (isSmallUpdates) {
                 binding.body.maxLines = 1

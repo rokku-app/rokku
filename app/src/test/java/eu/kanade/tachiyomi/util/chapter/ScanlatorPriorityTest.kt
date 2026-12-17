@@ -109,6 +109,22 @@ class ScanlatorPriorityTest {
     }
 
     @Test
+    fun `missing and blank scanlators share the empty key and its place on the list`() {
+        assertEquals(NO_SCANLATOR, null.scanlatorKey())
+        assertEquals(NO_SCANLATOR, "  ".scanlatorKey())
+        assertEquals("Alpha", "Alpha".scanlatorKey())
+
+        val withNoGroupFirst = listOf(NO_SCANLATOR, "Alpha")
+        assertEquals(0, scanlatorRank(null, withNoGroupFirst))
+        assertEquals(0, scanlatorRank(" ", withNoGroupFirst))
+        assertEquals(1, scanlatorRank("Alpha", withNoGroupFirst))
+
+        val noGroup = chapter(10f, null)
+        val alpha = chapter(10f, "Alpha")
+        assertEquals(listOf(noGroup), pick(listOf(alpha, noGroup), priority = withNoGroupFirst))
+    }
+
+    @Test
     fun `ranks a joint release by its best listed group`() {
         val joint = "Gamma${ChapterUtil.scanlatorSeparator}Alpha"
 

@@ -275,7 +275,7 @@ private fun ChapterText(
             ),
         )
 
-        scanlator?.let {
+        scanlator?.takeIf { it.isNotBlank() }?.let {
             Text(
                 text = it,
                 modifier = Modifier

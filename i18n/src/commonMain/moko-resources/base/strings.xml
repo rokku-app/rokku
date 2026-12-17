@@ -666,6 +666,7 @@
     <string name="set_as_default">Set as default</string>
     <string name="filter_groups">Filter scanlator groups</string>
     <string name="preferred_groups">Preferred scanlator groups</string>
+    <string name="no_scanlator_group">Chapters with no group listed</string>
     <string name="preferred_groups_download_one">Download one version of each chapter</string>
     <string name="preferred_groups_summary">When a chapter comes out from more than one group, automatic downloads only get the version from the highest group on this list. Drag the groups to reorder them. A chapter that no group on the list has is still downloaded from another group.</string>
     <string name="move_up">Move up</string>
