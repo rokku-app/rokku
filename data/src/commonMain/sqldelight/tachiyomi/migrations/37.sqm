@@ -1,0 +1,5 @@
+ALTER TABLE extension_repos ADD COLUMN index_url TEXT;
+ALTER TABLE extension_repos ADD COLUMN contact_discord TEXT;
+ALTER TABLE extension_repos ADD COLUMN is_legacy INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE extension_repos ADD COLUMN extension_list_url TEXT;
+ALTER TABLE extension_repos ADD COLUMN icon_url TEXT;

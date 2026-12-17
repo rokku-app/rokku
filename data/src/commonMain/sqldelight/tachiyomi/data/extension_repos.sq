@@ -1,9 +1,16 @@
+import kotlin.Boolean;
+
 CREATE TABLE extension_repos (
     base_url TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     short_name TEXT,
     website TEXT NOT NULL,
-    signing_key_fingerprint TEXT UNIQUE NOT NULL
+    signing_key_fingerprint TEXT UNIQUE NOT NULL,
+    index_url TEXT,
+    contact_discord TEXT,
+    is_legacy INTEGER AS Boolean NOT NULL DEFAULT 0,
+    extension_list_url TEXT,
+    icon_url TEXT
 );
 
 findOne:
@@ -25,8 +32,14 @@ SELECT COUNT(*)
 FROM extension_repos;
 
 insert:
-INSERT INTO extension_repos(base_url, name, short_name, website, signing_key_fingerprint)
-VALUES (:base_url, :name, :short_name, :website, :fingerprint);
+INSERT INTO extension_repos(
+    base_url, name, short_name, website, signing_key_fingerprint,
+    index_url, contact_discord, is_legacy, extension_list_url, icon_url
+)
+VALUES (
+    :base_url, :name, :short_name, :website, :fingerprint,
+    :index_url, :contact_discord, :is_legacy, :extension_list_url, :icon_url
+);
 
 upsert:
 INSERT INTO extension_repos(base_url, name, short_name, website, signing_key_fingerprint)
@@ -41,16 +54,40 @@ SET
 WHERE base_url = base_url;
 
 replace:
-INSERT INTO extension_repos(base_url, name, short_name, website, signing_key_fingerprint)
-VALUES (:base_url, :name, :short_name, :website, :fingerprint)
+INSERT INTO extension_repos(
+    base_url, name, short_name, website, signing_key_fingerprint,
+    index_url, contact_discord, is_legacy, extension_list_url, icon_url
+)
+VALUES (
+    :base_url, :name, :short_name, :website, :fingerprint,
+    :index_url, :contact_discord, :is_legacy, :extension_list_url, :icon_url
+)
 ON CONFLICT(signing_key_fingerprint)
 DO UPDATE
 SET
-    base_url = :base_url,
+    base_url = excluded.base_url,
+    name = excluded.name,
+    short_name = excluded.short_name,
+    website = excluded.website,
+    index_url = coalesce(excluded.index_url, index_url),
+    contact_discord = coalesce(excluded.contact_discord, contact_discord),
+    is_legacy = CASE WHEN excluded.index_url IS NULL THEN is_legacy ELSE excluded.is_legacy END,
+    extension_list_url = coalesce(excluded.extension_list_url, extension_list_url),
+    icon_url = coalesce(excluded.icon_url, icon_url);
+
+updateDetails:
+UPDATE extension_repos
+SET
     name = :name,
     short_name = :short_name,
-    website =: website
-WHERE signing_key_fingerprint = signing_key_fingerprint;
+    website = :website,
+    signing_key_fingerprint = :fingerprint,
+    index_url = :index_url,
+    contact_discord = :contact_discord,
+    is_legacy = :is_legacy,
+    extension_list_url = :extension_list_url,
+    icon_url = :icon_url
+WHERE base_url = :base_url;
 
 delete:
 DELETE FROM extension_repos

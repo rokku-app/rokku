@@ -31,6 +31,7 @@ data class NetworkExtensionStore(
     @ProtoNumber(2) val badgeLabel: String,
     @ProtoNumber(3) val signingKey: String,
     @ProtoNumber(4) val contact: Contact,
+    @ProtoNumber(5) val iconUrl: String? = null,
     @ProtoNumber(101) val extensionList: ExtensionList?,
     @ProtoNumber(102) val extensionListUrl: String?,
 ) {
@@ -97,6 +98,8 @@ data class NetworkExtensionStoreList(
 )
 
 const val STORE_INDEX_FILE = "index.pb"
+const val LEGACY_INDEX_FILE = "index.min.json"
+const val REPO_JSON_FILE = "repo.json"
 
 fun BufferedSource.decompressIfGzipped(): BufferedSource {
     val isGzip = peek().use { peeked ->
@@ -114,22 +117,37 @@ fun BufferedSource.decompressIfGzipped(): BufferedSource {
  * Mihon does. Returns null for a legacy `index.min.json` array.
  */
 @OptIn(ExperimentalSerializationApi::class)
-fun BufferedSource.decodeExtensionStore(): NetworkExtensionStore? {
+fun BufferedSource.decodeExtensionStore(
+    json: Json = Injekt.get(),
+    protoBuf: ProtoBuf = Injekt.get(),
+): NetworkExtensionStore? {
     return when (peek().readByte()) {
         0x5B.toByte() -> null
-        0x7B.toByte() -> Injekt.get<Json>().decodeFromBufferedSource<NetworkExtensionStore>(this)
-        else -> Injekt.get<ProtoBuf>().decodeFromByteArray<NetworkExtensionStore>(readByteArray())
+        0x7B.toByte() -> json.decodeFromBufferedSource<NetworkExtensionStore>(this)
+        else -> protoBuf.decodeFromByteArray<NetworkExtensionStore>(readByteArray())
     }
 }
 
-fun NetworkExtensionStore.toExtensionRepo(baseUrl: String): ExtensionRepo {
+fun NetworkExtensionStore.toExtensionRepo(baseUrl: String, indexUrl: String): ExtensionRepo {
     return ExtensionRepo(
         baseUrl = baseUrl,
         name = name,
         shortName = badgeLabel.ifBlank { null },
         website = contact.website,
         signingKeyFingerprint = signingKey,
+        indexUrl = indexUrl,
+        contactDiscord = contact.discord,
+        isLegacy = false,
+        extensionListUrl = extensionListUrl,
+        iconUrl = iconUrl,
     )
+}
+
+/** Stores built for tachiyomix 1.7 give BCP 47 tags, where "mul" and "und" mean the app's "all" and "other". */
+fun legacyLangOf(language: String): String = when (language) {
+    "mul" -> "all"
+    "und" -> "other"
+    else -> language
 }
 
 private fun NetworkExtensionStore.ContentWarning.toModel() = when (this) {
@@ -144,7 +162,7 @@ fun NetworkExtensionStore.ExtensionList.toExtensions(repoUrl: String): List<Exte
 
 fun List<NetworkExtensionStore.StoreExtension>.toExtensions(repoUrl: String): List<Extension.Available> {
     return map { extension ->
-        val lang = extension.sources.map { it.language }.toSet()
+        val lang = extension.sources.map { legacyLangOf(it.language) }.toSet()
         Extension.Available(
             name = extension.name,
             pkgName = extension.packageName,
@@ -159,7 +177,7 @@ fun List<NetworkExtensionStore.StoreExtension>.toExtensions(repoUrl: String): Li
                 Extension.AvailableSource(
                     id = source.id,
                     name = source.name,
-                    lang = source.language,
+                    lang = legacyLangOf(source.language),
                     baseUrl = source.homeUrl,
                 )
             },

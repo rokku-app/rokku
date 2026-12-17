@@ -10,7 +10,16 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Additions
+- Added each extension repo's icon to the repo list, when the repo provides one
+
+### Changes
+- Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty
+
 ### Fixes
+- Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
+- Fixed a removed extension repo coming back when it was removed while repos were being refreshed
+- Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
 

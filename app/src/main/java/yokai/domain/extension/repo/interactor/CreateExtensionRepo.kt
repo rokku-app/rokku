@@ -2,8 +2,8 @@ package yokai.domain.extension.repo.interactor
 
 import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
-import okhttp3.OkHttpClient
-import uy.kohesive.injekt.injectLazy
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import yokai.domain.extension.repo.ExtensionRepoRepository
 import yokai.domain.extension.repo.exception.SaveExtensionRepoException
 import yokai.domain.extension.repo.model.ExtensionRepo
@@ -11,28 +11,48 @@ import yokai.domain.extension.repo.service.ExtensionRepoService
 
 class CreateExtensionRepo(
     private val extensionRepoRepository: ExtensionRepoRepository,
+    serviceProvider: () -> ExtensionRepoService = { ExtensionRepoService(Injekt.get<NetworkHelper>().client) },
 ) {
-    private val networkService: NetworkHelper by injectLazy()
-
-    private val client: OkHttpClient
-        get() = networkService.client
-
-    private val extensionRepoService = ExtensionRepoService(client)
+    private val extensionRepoService by lazy(serviceProvider)
 
     suspend fun await(repoUrl: String): Result {
         val baseUrl = normalizeToBaseUrl(repoUrl) ?: return Result.InvalidUrl
-        return extensionRepoService.fetchRepoDetails(baseUrl)?.let { insert(it) } ?: Result.InvalidUrl
+        return extensionRepoService.resolve(baseUrl, normalizeIndexUrl(repoUrl))?.let { insert(it) }
+            ?: Result.InvalidUrl
+    }
+
+    suspend fun awaitEdit(oldBaseUrl: String, newUrl: String): Result {
+        val baseUrl = normalizeToBaseUrl(newUrl) ?: return Result.InvalidUrl
+        val repo = extensionRepoService.resolve(baseUrl, normalizeIndexUrl(newUrl)) ?: return Result.InvalidUrl
+        if (baseUrl == oldBaseUrl) {
+            // Another index file of the same repo: inserting would hit the primary key
+            return try {
+                extensionRepoRepository.updateRepository(repo)
+                Result.Success
+            } catch (e: SaveExtensionRepoException) {
+                // The only other unique column is the signing key: that store is already added as another repo
+                Result.RepoAlreadyExists
+            }
+        }
+        return when (val result = insert(repo)) {
+            is Result.Success -> {
+                extensionRepoRepository.deleteRepository(oldBaseUrl)
+                result
+            }
+
+            // Same signing key as the repo being edited: it is the same store at a new address
+            is Result.DuplicateFingerprint if result.oldRepo.baseUrl == oldBaseUrl -> {
+                extensionRepoRepository.replaceRepository(repo)
+                Result.Success
+            }
+
+            else -> result
+        }
     }
 
     private suspend fun insert(repo: ExtensionRepo): Result {
         return try {
-            extensionRepoRepository.insertRepository(
-                repo.baseUrl,
-                repo.name,
-                repo.shortName,
-                repo.website,
-                repo.signingKeyFingerprint,
-            )
+            extensionRepoRepository.insertRepository(repo)
             Result.Success
         } catch (e: SaveExtensionRepoException) {
             return handleInsertionError(repo, e)
@@ -75,6 +95,8 @@ class CreateExtensionRepo(
     }
 
     companion object {
+        private val SCHEME_AND_HOST_REGEX = Regex("""^[A-Za-z][A-Za-z0-9+.-]*://[^/]*""")
+
         private val GITHUB_RAW_REGEX =
             Regex("""^https://github\.com/([^/]+)/([^/]+)/raw/([^/]+)/(.*)$""")
 
@@ -86,12 +108,7 @@ class CreateExtensionRepo(
          * - bare base URL (e.g. `https://raw.githubusercontent.com/keiyoushi/extensions/repo`)
          */
         fun normalizeToBaseUrl(repoUrl: String): String? {
-            val trimmed = repoUrl.trim()
-                .substringBefore('?')
-                .substringBefore('#')
-                .toRawGithubusercontentIfNeeded()
-                .trimEnd('/')
-            if (!trimmed.startsWith("https://")) return null
+            val trimmed = normalizeIndexUrl(repoUrl) ?: return null
 
             val base = when {
                 trimmed.endsWith("/index.min.json") -> trimmed.removeSuffix("/index.min.json")
@@ -103,6 +120,22 @@ class CreateExtensionRepo(
 
             // Require at least https://host/path
             return base.takeIf { url -> url.count { c -> c == '/' } >= 3 }
+        }
+
+        fun normalizeIndexUrl(repoUrl: String): String? {
+            return repoUrl.trim()
+                .substringBefore('?')
+                .substringBefore('#')
+                .lowercaseSchemeAndHost()
+                .toRawGithubusercontentIfNeeded()
+                .trimEnd('/')
+                .takeIf { it.startsWith("https://") }
+        }
+
+        // Phone keyboards capitalize the start of typed URLs; scheme and host are case-insensitive, paths are not
+        private fun String.lowercaseSchemeAndHost(): String {
+            val match = SCHEME_AND_HOST_REGEX.find(this) ?: return this
+            return match.value.lowercase() + substring(match.range.last + 1)
         }
 
         /**

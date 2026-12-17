@@ -19,12 +19,14 @@ data class ExtensionRepoDto(
     val signingKeyFingerprint: String,
 )
 
-fun ExtensionRepoMetaDto.toExtensionRepo(baseUrl: String): ExtensionRepo {
+fun ExtensionRepoMetaDto.toExtensionRepo(baseUrl: String, repoJsonUrl: String): ExtensionRepo {
     return ExtensionRepo(
         baseUrl = baseUrl,
         name = meta.name,
         shortName = meta.shortName,
         website = meta.website,
         signingKeyFingerprint = meta.signingKeyFingerprint,
+        indexUrl = repoJsonUrl,
+        isLegacy = true,
     )
 }

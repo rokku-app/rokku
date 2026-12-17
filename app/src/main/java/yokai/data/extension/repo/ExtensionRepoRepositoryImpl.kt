@@ -26,15 +26,43 @@ class ExtensionRepoRepositoryImpl(private val handler: DatabaseHandler) : Extens
     override fun getCount(): Flow<Int> =
         handler.subscribeToOne { extension_reposQueries.count() }.map { it.toInt() }
 
-    override suspend fun insertRepository(
-        baseUrl: String,
-        name: String,
-        shortName: String?,
-        website: String,
-        signingKeyFingerprint: String,
-    ) {
+    override suspend fun insertRepository(repo: ExtensionRepo) {
         try {
-            handler.await { extension_reposQueries.insert(baseUrl, name, shortName, website, signingKeyFingerprint) }
+            handler.await {
+                extension_reposQueries.insert(
+                    base_url = repo.baseUrl,
+                    name = repo.name,
+                    short_name = repo.shortName,
+                    website = repo.website,
+                    fingerprint = repo.signingKeyFingerprint,
+                    index_url = repo.indexUrl,
+                    contact_discord = repo.contactDiscord,
+                    is_legacy = repo.isLegacy,
+                    extension_list_url = repo.extensionListUrl,
+                    icon_url = repo.iconUrl,
+                )
+            }
+        } catch (exc: SQLiteException) {
+            throw SaveExtensionRepoException(exc)
+        }
+    }
+
+    override suspend fun updateRepository(repo: ExtensionRepo) {
+        try {
+            handler.await {
+                extension_reposQueries.updateDetails(
+                    base_url = repo.baseUrl,
+                    name = repo.name,
+                    short_name = repo.shortName,
+                    website = repo.website,
+                    fingerprint = repo.signingKeyFingerprint,
+                    index_url = repo.indexUrl,
+                    contact_discord = repo.contactDiscord,
+                    is_legacy = repo.isLegacy,
+                    extension_list_url = repo.extensionListUrl,
+                    icon_url = repo.iconUrl,
+                )
+            }
         } catch (exc: SQLiteException) {
             throw SaveExtensionRepoException(exc)
         }
@@ -57,11 +85,16 @@ class ExtensionRepoRepositoryImpl(private val handler: DatabaseHandler) : Extens
     override suspend fun replaceRepository(newRepo: ExtensionRepo) {
         handler.await {
             extension_reposQueries.replace(
-                newRepo.baseUrl,
-                newRepo.name,
-                newRepo.shortName,
-                newRepo.website,
-                newRepo.signingKeyFingerprint,
+                base_url = newRepo.baseUrl,
+                name = newRepo.name,
+                short_name = newRepo.shortName,
+                website = newRepo.website,
+                fingerprint = newRepo.signingKeyFingerprint,
+                index_url = newRepo.indexUrl,
+                contact_discord = newRepo.contactDiscord,
+                is_legacy = newRepo.isLegacy,
+                extension_list_url = newRepo.extensionListUrl,
+                icon_url = newRepo.iconUrl,
             )
         }
     }
@@ -76,5 +109,21 @@ class ExtensionRepoRepositoryImpl(private val handler: DatabaseHandler) : Extens
         shortName: String?,
         website: String,
         signingKeyFingerprint: String,
-    ): ExtensionRepo = ExtensionRepo(baseUrl, name, shortName, website, signingKeyFingerprint)
+        indexUrl: String?,
+        contactDiscord: String?,
+        isLegacy: Boolean,
+        extensionListUrl: String?,
+        iconUrl: String?,
+    ): ExtensionRepo = ExtensionRepo(
+        baseUrl = baseUrl,
+        name = name,
+        shortName = shortName,
+        website = website,
+        signingKeyFingerprint = signingKeyFingerprint,
+        indexUrl = indexUrl,
+        contactDiscord = contactDiscord,
+        isLegacy = isLegacy,
+        extensionListUrl = extensionListUrl,
+        iconUrl = iconUrl,
+    )
 }

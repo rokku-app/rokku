@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
@@ -32,11 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import eu.kanade.tachiyomi.util.compose.textHint
 import yokai.domain.extension.repo.model.ExtensionRepo
 import yokai.presentation.component.Gap
@@ -51,20 +54,24 @@ fun ExtensionRepoItem(
     onEditClick: (String, String) -> Unit = { _, _ -> },
     onCopyUrl: (String) -> Unit = {},
 ) {
-    var isEditing by remember(extensionRepo.baseUrl) { mutableStateOf(false) }
-    var editedUrl by remember(extensionRepo.baseUrl) { mutableStateOf(extensionRepo.baseUrl) }
+    val displayUrl = extensionRepo.indexUrl ?: extensionRepo.baseUrl
+    var isEditing by remember(displayUrl) { mutableStateOf(false) }
+    var editedUrl by remember(displayUrl) { mutableStateOf(displayUrl) }
 
     fun submitEdit() {
         val newUrl = editedUrl.trim()
-        if (newUrl.isEmpty() || newUrl == extensionRepo.baseUrl) {
+        if (newUrl.isEmpty() || newUrl == displayUrl) {
             isEditing = false
             return
         }
         onEditClick(extensionRepo.baseUrl, newUrl)
+        // An edit that resolves to the saved index leaves the row unchanged, so nothing else would close it
+        editedUrl = displayUrl
+        isEditing = false
     }
 
     fun cancelEdit() {
-        editedUrl = extensionRepo.baseUrl
+        editedUrl = displayUrl
         isEditing = false
     }
 
@@ -72,16 +79,14 @@ fun ExtensionRepoItem(
         modifier = modifier
             .combinedClickable(
                 onClick = {},
-                onLongClick = { onCopyUrl(extensionRepo.baseUrl) },
+                onLongClick = { onCopyUrl(displayUrl) },
             )
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
+        ExtensionRepoIcon(
             modifier = Modifier.padding(horizontal = 8.dp),
-            imageVector = Icons.AutoMirrored.Outlined.Label,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
+            iconUrl = extensionRepo.iconUrl,
         )
         Column(
             modifier = modifier.weight(1.0f),
@@ -109,7 +114,7 @@ fun ExtensionRepoItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .basicMarquee(),
-                    text = extensionRepo.baseUrl,
+                    text = displayUrl,
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 16.sp,
                 )
@@ -146,6 +151,31 @@ fun ExtensionRepoItem(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ExtensionRepoIcon(
+    iconUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    var failed by remember(iconUrl) { mutableStateOf(false) }
+    if (iconUrl != null && !failed) {
+        AsyncImage(
+            model = iconUrl,
+            contentDescription = null,
+            onError = { failed = true },
+            modifier = modifier
+                .size(24.dp)
+                .clip(MaterialTheme.shapes.extraSmall),
+        )
+    } else {
+        Icon(
+            modifier = modifier,
+            imageVector = Icons.AutoMirrored.Outlined.Label,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 

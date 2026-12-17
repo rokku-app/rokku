@@ -9,13 +9,8 @@ interface ExtensionRepoRepository {
     suspend fun getRepository(baseUrl: String): ExtensionRepo?
     suspend fun getRepositoryBySigningKeyFingerprint(fingerprint: String): ExtensionRepo?
     fun getCount(): Flow<Int>
-    suspend fun insertRepository(
-        baseUrl: String,
-        name: String,
-        shortName: String?,
-        website: String,
-        signingKeyFingerprint: String,
-    )
+    suspend fun insertRepository(repo: ExtensionRepo)
+    suspend fun updateRepository(repo: ExtensionRepo)
     suspend fun upsertRepository(
         baseUrl: String,
         name: String,

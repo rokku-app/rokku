@@ -29,6 +29,12 @@ class NormalizeRepoUrlTest {
     }
 
     @Test
+    fun `keyboard capitalized scheme and host are normalized, path case is kept`() {
+        assertEquals(base, CreateExtensionRepo.normalizeToBaseUrl("Https://GitHub.com/keiyoushi/extensions/raw/repo/index.pb"))
+        assertEquals("https://example.com/Repo/index.pb", CreateExtensionRepo.normalizeIndexUrl("HTTPS://Example.COM/Repo/index.pb"))
+    }
+
+    @Test
     fun `base url is kept`() {
         assertEquals(base, CreateExtensionRepo.normalizeToBaseUrl(base))
     }
