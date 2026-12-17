@@ -17,11 +17,13 @@ abstract class Installer(
     private val extensionManager: ExtensionManager by injectLazy()
 
     private var waitingInstall = AtomicReference<Entry>(null)
+
+    // Iterate it only while holding its lock: install results arrive on the main thread, failures on an IO thread
     private val queue = Collections.synchronizedList(mutableListOf<Entry>())
 
     abstract var ready: Boolean
 
-    fun isInQueue(pkgName: String) = queue.any { it.pkgName == pkgName }
+    fun isInQueue(pkgName: String) = synchronized(queue) { queue.any { it.pkgName == pkgName } }
 
     /**
      * Add an item to install queue.
@@ -58,21 +60,25 @@ abstract class Installer(
         if (!ready) {
             return
         }
-        if (queue.isEmpty()) {
-            finishedQueue(this)
-            return
+        val nextEntry = synchronized(queue) {
+            if (queue.isEmpty()) {
+                null
+            } else {
+                if (!waitingInstall.compareAndSet(null, queue.first())) return
+                queue.removeAt(0)
+            }
         }
-        val nextEntry = queue.first()
-        if (waitingInstall.compareAndSet(null, nextEntry)) {
-            queue.removeAt(0)
+        if (nextEntry == null) {
+            finishedQueue(this)
+        } else {
             processEntry(nextEntry)
         }
     }
 
     @CallSuper
     open fun onDestroy() {
-        queue.forEach { extensionManager.setInstallationResult(it.pkgName, false) }
-        queue.clear()
+        val remaining = synchronized(queue) { queue.toList().also { queue.clear() } }
+        remaining.forEach { extensionManager.setInstallationResult(it.pkgName, false) }
         waitingInstall.set(null)
     }
 
