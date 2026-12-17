@@ -19,7 +19,9 @@ class GetRecents(
     ): List<MangaChapter> {
         val (limit, actualOffset) = limitAndOffset(true, isResuming, offset)
 
-        return chapterRepository.getRecents(filterScanlators, search, limit, actualOffset, categoryIds)
+        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+            chapterRepository.getRecents(filterScanlators, query, queryLimit, queryOffset, categoryIds)
+        }
     }
 
     suspend fun awaitUngrouped(
@@ -30,7 +32,9 @@ class GetRecents(
     ): List<MangaChapterHistory> {
         val (limit, actualOffset) = limitAndOffset(true, isResuming, offset)
 
-        return historyRepository.getRecentsUngrouped(filterScanlators, search, limit, actualOffset)
+        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+            historyRepository.getRecentsUngrouped(filterScanlators, query, queryLimit, queryOffset)
+        }
     }
 
     suspend fun awaitBySeries(
@@ -41,7 +45,9 @@ class GetRecents(
     ): List<MangaChapterHistory> {
         val (limit, actualOffset) = limitAndOffset(true, isResuming, offset)
 
-        return historyRepository.getRecentsBySeries(filterScanlators, search, limit, actualOffset)
+        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+            historyRepository.getRecentsBySeries(filterScanlators, query, queryLimit, queryOffset)
+        }
     }
 
     suspend fun awaitAll(
@@ -54,7 +60,9 @@ class GetRecents(
     ): List<MangaChapterHistory> {
         val (limit, actualOffset) = limitAndOffset(isEndless, isResuming, offset)
 
-        return historyRepository.getRecentsAll(includeRead, filterScanlators, search, limit, actualOffset)
+        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+            historyRepository.getRecentsAll(includeRead, filterScanlators, query, queryLimit, queryOffset)
+        }
     }
 
     suspend fun awaitUpdates(limit: Long = 0L): List<MangaChapterHistory> =
@@ -65,4 +73,30 @@ class GetRecents(
             limit = limit,
             offset = 0L,
         )
+
+    /**
+     * SQLite's lower() and LIKE only fold ASCII, so in SQL a search with letters such as Ё or É only matches titles
+     * written in the same case. Such searches load every entry and filter and page them by title here instead.
+     */
+    private suspend fun <T> searchByTitle(
+        search: String,
+        limit: Long,
+        offset: Long,
+        title: (T) -> String,
+        query: suspend (search: String, limit: Long, offset: Long) -> List<T>,
+    ): List<T> {
+        if (!search.hasNonAsciiCasedLetter()) return query(search, limit, offset)
+        val lowercaseSearch = search.lowercase()
+        return query("", NO_LIMIT, 0L)
+            .filter { title(it).lowercase().contains(lowercaseSearch) }
+            .drop(offset.toInt())
+            .take(limit.toInt())
+    }
+
+    private fun String.hasNonAsciiCasedLetter() = any { it.code > 127 && it.lowercaseChar() != it.uppercaseChar() }
+
+    private companion object {
+        /** SQLite reads a negative LIMIT as no limit. */
+        const val NO_LIMIT = -1L
+    }
 }
