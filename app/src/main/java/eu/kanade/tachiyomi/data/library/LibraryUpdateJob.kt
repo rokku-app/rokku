@@ -47,6 +47,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import eu.kanade.tachiyomi.source.model.safeMemo
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.chapter.filterAutoDownloadsByScanlatorPriority
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
@@ -91,6 +92,7 @@ import yokai.domain.libraryUpdateError.LibraryUpdateErrorRepository
 import yokai.domain.manga.interactor.GetLibraryManga
 import yokai.domain.manga.interactor.InvalidateRelatedMangaCache
 import yokai.domain.manga.interactor.UpdateManga
+import yokai.domain.manga.models.MangaUpdate
 import yokai.domain.manga.models.cover
 import yokai.domain.manga.services.FetchInterval
 import yokai.domain.track.interactor.GetTrack
@@ -320,6 +322,13 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         notifier.cancelProgressNotification()
     }
 
+    private suspend fun saveMemo(manga: LibraryManga, networkManga: SManga) {
+        val memo = networkManga.safeMemo()
+        if (memo == manga.manga.memo) return
+        manga.manga.memo = memo
+        updateManga.await(MangaUpdate(manga.manga.id!!, memo = memo))
+    }
+
     /**
      * Applies manga details returned by a source (cover, metadata, etc.) to the local copy and
      * persists it. Shared between the standalone details refresh and the chapter update flow,
@@ -461,19 +470,26 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             var hasDownloads = false
             ensureActive()
             notifier.showProgressNotification(manga.manga, progress, mangaToUpdate.size)
-            val fetchDetailsToo = preferences.refreshCoversToo().get()
-            val mangaUpdate = source.getMangaUpdate(
-                manga = manga.manga.copy(),
-                chapters = getChapter.awaitAll(manga.manga.id!!, false).sortedBy { it.source_order },
-                fetchDetails = fetchDetailsToo,
-                fetchChapters = true,
-            )
+            val saveDetails = preferences.refreshCoversToo().get()
+            val savedChapters = getChapter.awaitAll(manga.manga.id!!, false).sortedBy { it.source_order }
+            // Details are always requested because extensions keep their own state in the manga's memo, which
+            // has to be saved even when the user keeps the metadata as it is
+            val mangaUpdate = try {
+                source.getMangaUpdate(manga.manga.copy(), savedChapters, fetchDetails = true, fetchChapters = true)
+            } catch (e: Exception) {
+                // Without the setting the details used not to be requested at all, so a failing details
+                // request mustn't cost those users their chapter update
+                if (saveDetails || e is CancellationException || e.isSourceUnreachable()) throw e
+                Logger.w(e) { "Failed fetching details for ${manga.manga.title}, updating chapters only" }
+                source.getMangaUpdate(manga.manga.copy(), savedChapters, fetchDetails = false, fetchChapters = true)
+            }
             // Applied before chapters are synced, matching Mihon's UpdateMangaFromRemote
-            // (awaitUpdateFromSource runs before syncChaptersWithSource). Some sources return
-            // updated manga details in the same response as chapters (e.g. when both are
-            // scraped from the same page), regardless of whether details were explicitly
-            // requested - persist them instead of dropping them on the floor.
-            mangaUpdate.manga?.let { applyMangaDetailsUpdate(manga, it) }
+            // (awaitUpdateFromSource runs before syncChaptersWithSource).
+            if (saveDetails) {
+                applyMangaDetailsUpdate(manga, mangaUpdate.manga)
+            } else {
+                saveMemo(manga, mangaUpdate.manga)
+            }
 
             val fetchedChapters = mangaUpdate.chapters
 

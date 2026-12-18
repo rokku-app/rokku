@@ -10,6 +10,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+> **Backup before updating is recommended.** This version changes the database schema. The change can't be undone, so older versions can't open the updated database. Create a backup in Settings > Data and storage before updating.
+
 ### Additions
 - Added each extension repo's icon to the repo list, when the repo provides one
 - Added auto scroll to the reader: the long strip scrolls and the paged reader turns pages on its own, at a speed you set with the buttons in the reader menu, until you touch the screen (Settings > Reader > Auto scroll)
@@ -21,6 +23,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Library updates now skip the rest of a source's entries after three in a row fail because the source can't be reached, instead of waiting for each one to time out; the skipped entries are listed with the update errors
 - Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty
 - Creating, checking and restoring backups now reads and writes one library entry at a time instead of holding the whole backup in memory, so large libraries no longer risk running out of memory
+- Library updates now always let extensions save their own per-entry data, even with "Automatically refresh covers" turned off; with it off, titles, covers and descriptions still stay as they are
 
 ### Fixes
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
