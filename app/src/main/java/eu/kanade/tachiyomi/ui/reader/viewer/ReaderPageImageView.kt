@@ -27,9 +27,11 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
 import coil3.size.ViewSizeResolver
+import com.davemorrissey.labs.subscaleview.ImageRotation
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.SCALE_TYPE_CENTER_INSIDE
+import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.SCALE_TYPE_CUSTOM
 import com.github.chrisbanes.photoview.PhotoView
 import eu.kanade.tachiyomi.data.coil.cropBorders
 import eu.kanade.tachiyomi.data.coil.customDecoder
@@ -43,6 +45,9 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.domain.base.BasePreferences
 import yokai.domain.ui.settings.ReaderPreferences.CutoutBehaviour
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * A wrapper view for showing page image.
@@ -67,6 +72,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
     protected var pageView: View? = null
 
     private var config: Config? = null
+
+    private var fallback: Pair<BufferedSource, Config>? = null
 
     var onImageLoaded: (() -> Unit)? = null
     var onImageLoadError: (() -> Unit)? = null
@@ -117,6 +124,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     fun recycle() = pageView?.let {
+        fallback = null
         when (it) {
             is SubsamplingScaleImageView -> it.recycle()
             is AppCompatImageView -> it.dispose()
@@ -154,6 +162,12 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     protected fun SubsamplingScaleImageView.setupZoom(config: Config?) {
+        // Raising the minimum scale keeps the left edge in place, so the page is centered again below.
+        val raisedToCutout = config?.insetInfo?.extendsPastCutout() == true
+        if (raisedToCutout) {
+            setMinScale(minScaleIgnoringVerticalExtraSpace(config.minimumScaleType))
+            setMinimumScaleType(SCALE_TYPE_CUSTOM)
+        }
         // 5x zoom
         maxScale = scale * MAX_ZOOM_SCALE
         setDoubleTapZoomScale(scale * 2)
@@ -172,21 +186,34 @@ open class ReaderPageImageView @JvmOverloads constructor(
             }
 
             PagerConfig.ZoomType.Center -> {
-                setScaleAndCenter(scale, center.also { it?.y = 0f })
-                centerV = center?.x ?: 0f
+                val startCenter = if (raisedToCutout) PointF(effectiveSWidth() / 2f, 0f) else center?.also { it.y = 0f }
+                setScaleAndCenter(scale, startCenter)
+                centerV = startCenter?.x ?: 0f
             }
         }
         val insetInfo = config.insetInfo ?: return
-        val topInsets = insetInfo.topCutoutInset
-        val bottomInsets = insetInfo.bottomCutoutInset
-        if (insetInfo.cutoutBehavior == CutoutBehaviour.SHOW &&
-            topInsets + bottomInsets > 0 &&
-            insetInfo.scaleTypeIsFullFit
-        ) {
+        if (insetInfo.extendsPastCutout()) {
             setScaleAndCenter(
                 scale,
-                PointF(centerV, (center?.y?.plus(topInsets)?.minus(bottomInsets) ?: 0f)),
+                PointF(centerV, (center?.y?.plus(insetInfo.topCutoutInset)?.minus(insetInfo.bottomCutoutInset) ?: 0f)),
             )
+        }
+    }
+
+    /**
+     * The fit-to-screen scale for [scaleType] as if there were no cutout space above and below,
+     * so a full-fit page reaches behind the cutout.
+     */
+    private fun SubsamplingScaleImageView.minScaleIgnoringVerticalExtraSpace(scaleType: Int): Float {
+        val imageWidth = effectiveSWidth().toFloat()
+        val imageHeight = (if (isRotatedSideways()) sWidth else sHeight).toFloat()
+        val fitWidth = (width - paddingLeft - paddingRight - (extraSpaceLeft + extraSpaceRight).roundToInt()) / imageWidth
+        val fitHeight = (height - paddingTop - paddingBottom) / imageHeight
+        return when (scaleType) {
+            SubsamplingScaleImageView.SCALE_TYPE_CENTER_CROP -> max(fitWidth, fitHeight)
+            SubsamplingScaleImageView.SCALE_TYPE_FIT_HEIGHT -> fitHeight
+            SubsamplingScaleImageView.SCALE_TYPE_SMART_FIT -> if (imageHeight > imageWidth) fitWidth else fitHeight
+            else -> min(fitWidth, fitHeight)
         }
     }
 
@@ -200,12 +227,6 @@ open class ReaderPageImageView @JvmOverloads constructor(
         setMinimumDpi(1) // Just so that very small image will be fit for initial load
         setCropBorders(config.cropBorders)
         if (config.insetInfo != null) {
-            val topInsets = config.insetInfo.topCutoutInset
-            val bottomInsets = config.insetInfo.bottomCutoutInset
-            setExtendPastCutout(
-                config.insetInfo.cutoutBehavior == CutoutBehaviour.SHOW &&
-                    config.insetInfo.scaleTypeIsFullFit && topInsets + bottomInsets > 0,
-            )
             if ((config.insetInfo.cutoutBehavior != CutoutBehaviour.IGNORE || !config.insetInfo.scaleTypeIsFullFit) &&
                 config.insetInfo.isFullscreen
             ) {
@@ -232,11 +253,16 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 }
 
                 override fun onImageLoadError(e: Exception) {
-                    this@ReaderPageImageView.onImageLoadError()
+                    retryOrFailSubsampling { this@ReaderPageImageView.onImageLoadError() }
+                }
+
+                override fun onTileLoadError(e: Exception) {
+                    retryOrFailSubsampling {}
                 }
             },
         )
 
+        fallback = null
         when (data) {
             is BitmapDrawable -> {
                 setImage(ImageSource.bitmap(data.bitmap))
@@ -247,32 +273,13 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 // SSIV doesn't tile bitmaps, so if the image exceeded max texture size it won't load regardless.
                 if (!isWebtoon || alwaysDecodeLongStripWithSSIV || ImageUtil.isMaxTextureSizeExceeded(data)) {
                     setHardwareConfig(!ImageUtil.isHardwareThresholdExceeded(data))
-                    setImage(ImageSource.inputStream(data.inputStream()))
+                    fallback = data to config
+                    setImage(ImageSource.inputStream(data.peek().inputStream()))
                     isVisible = true
                     return@apply
                 }
 
-                ImageRequest.Builder(context)
-                    .data(data)
-                    .memoryCachePolicy(CachePolicy.DISABLED)
-                    .diskCachePolicy(CachePolicy.DISABLED)
-                    .target(
-                        onSuccess = { result ->
-                            val image = result as BitmapImage
-                            setImage(ImageSource.bitmap(image.bitmap))
-                            isVisible = true
-                        },
-                        onError = {
-                            onImageLoadError()
-                        },
-                    )
-                    .size(ViewSizeResolver(this@ReaderPageImageView))
-                    .precision(Precision.INEXACT)
-                    .cropBorders(config.cropBorders)
-                    .customDecoder(true)
-                    .crossfade(false)
-                    .build()
-                    .let(context.imageLoader::enqueue)
+                loadWithCoil(data, config)
             }
 
             else -> {
@@ -280,6 +287,48 @@ open class ReaderPageImageView @JvmOverloads constructor(
             }
         }
     }
+
+    /**
+     * Loads a page the subsampling view couldn't decode through Coil instead, whose decoder falls
+     * back to Android's for damaged files the image library rejects, or reports the error.
+     * A truncated file can pass the header check and only fail once its tiles are decoded,
+     * so tile errors retry too.
+     */
+    protected fun retryOrFailSubsampling(onFailure: () -> Unit) {
+        val (source, config) = fallback ?: return onFailure()
+        fallback = null
+        (pageView as? SubsamplingScaleImageView)?.loadWithCoil(source, config) ?: onFailure()
+    }
+
+    private fun SubsamplingScaleImageView.loadWithCoil(data: BufferedSource, config: Config) {
+        ImageRequest.Builder(context)
+            .data(data)
+            .memoryCachePolicy(CachePolicy.DISABLED)
+            .diskCachePolicy(CachePolicy.DISABLED)
+            .target(
+                onSuccess = { result ->
+                    val image = result as BitmapImage
+                    setImage(ImageSource.bitmap(image.bitmap))
+                    isVisible = true
+                },
+                onError = {
+                    onImageLoadError()
+                },
+            )
+            .size(ViewSizeResolver(this@ReaderPageImageView))
+            .precision(Precision.INEXACT)
+            .cropBorders(config.cropBorders)
+            .customDecoder(true)
+            .crossfade(false)
+            .build()
+            .let(context.imageLoader::enqueue)
+    }
+
+    private fun SubsamplingScaleImageView.isRotatedSideways(): Boolean {
+        return imageRotation == ImageRotation.ROTATION_90 || imageRotation == ImageRotation.ROTATION_270
+    }
+
+    private fun SubsamplingScaleImageView.effectiveSWidth(): Int = if (isRotatedSideways()) sHeight else sWidth
 
     private fun prepareAnimatedImageView() {
         if (pageView is AppCompatImageView) return
@@ -376,7 +425,11 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val isFullscreen: Boolean,
         val isSplitScreen: Boolean,
         val insets: WindowInsets?,
-    )
+    ) {
+        fun extendsPastCutout(): Boolean {
+            return cutoutBehavior == CutoutBehaviour.SHOW && scaleTypeIsFullFit && topCutoutInset + bottomCutoutInset > 0
+        }
+    }
 }
 
 private const val MAX_ZOOM_SCALE = 5F

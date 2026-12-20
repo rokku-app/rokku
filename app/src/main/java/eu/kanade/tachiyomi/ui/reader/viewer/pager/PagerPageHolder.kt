@@ -238,7 +238,11 @@ class PagerPageHolder(
                         }
 
                         override fun onImageLoadError(e: Exception) {
-                            onImageDecodeError()
+                            retryOrFailSubsampling { onImageDecodeError() }
+                        }
+
+                        override fun onTileLoadError(e: Exception) {
+                            retryOrFailSubsampling {}
                         }
                     },
                 )

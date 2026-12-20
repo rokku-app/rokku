@@ -237,9 +237,7 @@ dependencies {
     // Image library
     implementation(platform(libs.coil3.bom))
     implementation(libs.bundles.coil)
-    implementation(libs.subsamplingscaleimageview) {  // modified
-        exclude(module = "image-decoder")
-    }
+    implementation(libs.subsamplingscaleimageview)
     implementation(libs.image.decoder)
 
     // Sort

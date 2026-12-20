@@ -84,7 +84,6 @@ import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.preference.toggle
-import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.ReaderData
 import eu.kanade.tachiyomi.data.database.models.Chapter
@@ -2443,8 +2442,6 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 }
                 .launchIn(scope)
 
-            basePreferences.displayProfile().changesIn(scope) { setDisplayProfile(it) }
-
             preferences.fullscreen().changesIn(scope) { setFullscreen() }
 
             preferences.keepScreenOn().changesIn(scope) { updateKeepScreenOn() }
@@ -2489,25 +2486,6 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
          */
         private fun setPageNumberVisibility(visible: Boolean) {
             binding.pageNumber.visibility = if (visible) View.VISIBLE else View.INVISIBLE
-        }
-
-        /**
-         * Sets the display profile to [path].
-         */
-        private fun setDisplayProfile(path: String) {
-            val file = UniFile.fromUri(baseContext, path.toUri())
-            if (file != null && file.exists()) {
-                val inputStream = file.openInputStream()
-                val outputStream = ByteArrayOutputStream()
-                inputStream.use { input ->
-                    outputStream.use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                val data = outputStream.toByteArray()
-                SubsamplingScaleImageView.setDisplayProfile(data)
-                TachiyomiImageDecoder.displayProfile = data
-            }
         }
 
         /**

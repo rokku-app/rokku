@@ -24,6 +24,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty
 - Creating, checking and restoring backups now reads and writes one library entry at a time instead of holding the whole backup in memory, so large libraries no longer risk running out of memory
 - Library updates now always let extensions save their own per-entry data, even with "Automatically refresh covers" turned off; with it off, titles, covers and descriptions still stay as they are
+- Switched the reader to the image decoder Mihon uses now, which is maintained and ready for devices with 16 KB memory pages; the "Custom display profile" setting was removed with the old decoder, so pages now show in standard colors on every device
+- Crop borders now also works on AVIF and CMYK JPEG pages
 
 ### Fixes
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer

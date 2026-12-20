@@ -233,18 +233,6 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
 
     private val connectionsPreferences: ConnectionsPreferences by injectLazy()
 
-    // Ideally we want this to be inside the controller itself, but Conductor doesn't support the new ActivityResult API
-    // Should be fine once we moved completely to Compose..... someday....
-    // REF: https://github.com/bluelinelabs/Conductor/issues/612
-    private val requestColourProfile =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let {
-                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                applicationContext.tryTakePersistableUriPermission(uri, flags)
-                basePreferences.displayProfile().set(uri.toString())
-            }
-        }
-
     fun setUndoSnackBar(snackBar: Snackbar?, extraViewToCheck: View? = null) {
         this.snackBar = snackBar
         canDismissSnackBar = false
@@ -1149,10 +1137,6 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
             showAnyway,
             preferences,
         )
-
-    fun showColourProfilePicker() {
-        requestColourProfile.launch(arrayOf("*/*"))
-    }
 
     @SuppressLint("MissingSuperCall")
     override fun onNewIntent(intent: Intent) {

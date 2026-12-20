@@ -41,7 +41,7 @@ firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 flexbox = { module = "com.google.android.flexbox:flexbox", version = "3.0.0" }
 flexible-adapter-ui = { module = "eu.davidea:flexible-adapter-ui", version = "1.0.0" }
 flexible-adapter = { module = "eu.davidea:flexible-adapter", version = "5.1.0" }
-image-decoder = { module = "com.github.tachiyomiorg:image-decoder", version = "41c059e540" }
+image-decoder = { module = "ca.mpreg:imagedecoder", version = "18" }
 
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 
@@ -98,7 +98,7 @@ sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", ver
 sqldelight-android-paging = { module = "app.cash.sqldelight:androidx-paging3-extensions", version.ref = "sqldelight" }
 sqldelight-dialects-sql = { module = "app.cash.sqldelight:sqlite-3-38-dialect", version.ref = "sqldelight" }
 
-subsamplingscaleimageview = { module = "com.github.null2264:subsampling-scale-image-view", version = "f7b674ebdd" }
+subsamplingscaleimageview = { module = "com.github.mihonapp:subsampling-scale-image-view", version = "72a0537151" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 taptargetview = { module = "com.getkeepsafe.taptargetview:taptargetview", version = "1.15.0" }
