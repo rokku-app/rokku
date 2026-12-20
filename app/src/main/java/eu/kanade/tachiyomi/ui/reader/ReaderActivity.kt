@@ -612,7 +612,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             val icon = ContextCompat.getDrawable(
                 this,
                 if ((!config.shiftDoublePage).xor(
-                        viewer is R2LPagerViewer,
+                        viewer?.isRightToLeft == true,
                     )
                 ) {
                     R.drawable.ic_page_previous_outline_24dp
@@ -657,7 +657,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         with(binding.readerNav) {
             listOf(leftPageText, rightPageText).forEach {
                 it.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    val isCurrent = (viewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical).xor(
+                    val isCurrent = (viewer?.isRightToLeft == true && !binding.readerNav.pageSeekbar.isVertical).xor(
                         it === leftPageText,
                     )
                     width = if (isDoublePage && isCurrent) 48.spToPx else 32.spToPx
@@ -678,7 +678,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
     private fun updateNavBarOrientation(vertical: Boolean) {
         // R2L only flips left/right when horizontal (rotation already handles vertical's value direction); re-swap if this call changes that.
-        val flipChanged = viewer is R2LPagerViewer && binding.readerNav.pageSeekbar.isVertical != vertical
+        val flipChanged = viewer?.isRightToLeft == true && binding.readerNav.pageSeekbar.isVertical != vertical
         val orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         val dockLeft = preferences.readerVerticalSeekbarDockLeft().get()
         with(binding.readerNav) {
@@ -690,7 +690,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 if (vertical) {
                     dockLeft
                 } else {
-                    viewer is R2LPagerViewer
+                    viewer?.isRightToLeft == true
                 }
             leftChapter.rotation = if (vertical) 90f else 0f
             rightChapter.rotation = if (vertical) 90f else 0f
@@ -942,7 +942,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_N -> {
-                if (viewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical) {
+                if (viewer?.isRightToLeft == true && !binding.readerNav.pageSeekbar.isVertical) {
                     binding.readerNav.leftChapter.performClick()
                 } else {
                     binding.readerNav.rightChapter.performClick()
@@ -951,7 +951,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             }
 
             KeyEvent.KEYCODE_P -> {
-                if (viewer !is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical) {
+                if (viewer?.isRightToLeft != true && !binding.readerNav.pageSeekbar.isVertical) {
                     binding.readerNav.leftChapter.performClick()
                 } else {
                     binding.readerNav.rightChapter.performClick()
@@ -1346,7 +1346,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         }
         isScrollingThroughPagesOrChapters = true
         lifecycleScope.launch {
-            val getNextChapter = (viewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical).xor(
+            val getNextChapter = (viewer?.isRightToLeft == true && !binding.readerNav.pageSeekbar.isVertical).xor(
                 rightButton,
             )
             val adjChapter = viewModel.adjacentChapter(getNextChapter)
@@ -1587,7 +1587,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         viewer = newViewer
         binding.viewerContainer.addView(newViewer.getView())
 
-        if (newViewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical) {
+        if (newViewer.isRightToLeft && !binding.readerNav.pageSeekbar.isVertical) {
             binding.readerNav.leftChapter.compatToolTipText = getString(MR.strings.next_chapter)
             binding.readerNav.rightChapter.compatToolTipText = getString(MR.strings.previous_chapter)
         } else {
@@ -1603,7 +1603,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             lastShiftDoubleState?.let { newViewer.config.shiftDoublePage = it }
         }
 
-        binding.navigationOverlay.isLTR = viewer !is R2LPagerViewer
+        binding.navigationOverlay.isLTR = viewer?.isRightToLeft != true
 
         supportActionBar?.title = manga.title
 
@@ -1612,7 +1612,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 val params = binding.navLayout.layoutParams as CoordinatorLayout.LayoutParams
                 params.anchorGravity == Gravity.TOP or Gravity.END
             } else {
-                newViewer is R2LPagerViewer
+                newViewer.isRightToLeft
             }
         reapplyVerticalSeekbarLayout()
 
@@ -1732,7 +1732,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         if (viewerChapters.nextChapter == null && viewerChapters.prevChapter == null) {
             binding.readerNav.leftChapter.isVisible = false
             binding.readerNav.rightChapter.isVisible = false
-        } else if (viewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical) {
+        } else if (viewer?.isRightToLeft == true && !binding.readerNav.pageSeekbar.isVertical) {
             binding.readerNav.leftChapter.alpha = if (viewerChapters.nextChapter != null) 1f else 0.5f
             binding.readerNav.rightChapter.alpha = if (viewerChapters.prevChapter != null) 1f else 0.5f
         } else {
@@ -1890,7 +1890,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             }
         }
         binding.pageNumber.text = if (resources.isLTR) "$currentPage/$totalPages" else "$totalPages/$currentPage"
-        if (viewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical) {
+        if (viewer?.isRightToLeft == true && !binding.readerNav.pageSeekbar.isVertical) {
             binding.readerNav.rightPageText.text = currentPage
             binding.readerNav.leftPageText.text = totalPages
         } else {
@@ -1992,7 +1992,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
                 6, 7 -> extraPage?.let { secondPage ->
                     (viewer as? PagerViewer)?.let { viewer ->
-                        val isLTR = (viewer !is R2LPagerViewer).xor(viewer.config.invertDoublePages)
+                        val isLTR = (!viewer.isRightToLeft).xor(viewer.config.invertDoublePages)
                         val bg = ThemeUtil.readerBackgroundColor(viewer.config.readerTheme)
                         if (item == 6) {
                             viewModel.shareImages(page, secondPage, isLTR, bg)
