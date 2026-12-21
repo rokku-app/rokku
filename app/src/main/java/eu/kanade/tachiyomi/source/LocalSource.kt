@@ -112,7 +112,10 @@ class LocalSource(private val context: Context) : CatalogueSource, UnmeteredSour
             // Prefer directory that already has a cover, else use the first one (primary)
             val dir = dirs.find { getCoverFile(it) != null } ?: dirs.first()
 
-            val cover = getCoverFile(dir) ?: dir.createFile(COVER_NAME)!!
+            val cover = getCoverFile(dir) ?: dir.createFile(COVER_NAME) ?: run {
+                input.close()
+                return null
+            }
             // It might not exist if using the external SD card
             cover.parentFile?.parentFile?.createDirectory(cover.parentFile?.name)
             input.use {
