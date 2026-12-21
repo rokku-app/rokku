@@ -33,6 +33,13 @@
       "allowedVersions": "<0.27.0",
     },
     {
+      // kotlinx-datetime also publishes "-0.6.x-compat" builds that keep the
+      // deprecated kotlinx.datetime.Instant/Clock for old binaries. Rokku is
+      // on the regular line, but Renovate ranks the compat build as newer.
+      "matchPackageNames": ["org.jetbrains.kotlinx:kotlinx-datetime"],
+      "allowedVersions": "!/-0\\.6\\.x-compat$/",
+    },
+    {
       // These are JitPack forks/custom builds pinned to a specific commit or
       // tag rather than a real release, so Renovate can't resolve/compare
       // versions for them -- keep it from trying (and failing) to look them up.
