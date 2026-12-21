@@ -150,21 +150,22 @@ internal class ExtensionInstaller(private val context: Context) {
         downloadReceiver.register()
 
         val downloadUri = url.toUri()
-        val request = DownloadManager.Request(downloadUri)
-            .setTitle(extension.name)
-            .setMimeType(APK_MIME)
-            .setDestinationInExternalFilesDir(
-                context,
-                Environment.DIRECTORY_DOWNLOADS,
-                downloadUri.lastPathSegment,
-            )
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
 
         val id = try {
+            val request = DownloadManager.Request(downloadUri)
+                .setTitle(extension.name)
+                .setMimeType(APK_MIME)
+                .setDestinationInExternalFilesDir(
+                    context,
+                    Environment.DIRECTORY_DOWNLOADS,
+                    downloadUri.lastPathSegment,
+                )
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             downloadManager.enqueue(request)
         } catch (e: Exception) {
             // Some OEM ROMs ship a DownloadManager without a working content://downloads
-            // provider, so enqueue() can throw instead of just failing the download.
+            // provider, so enqueue() can throw instead of just failing the download, and
+            // setDestinationInExternalFilesDir() throws when external storage is unavailable.
             Logger.e(e) { "Extension installation failed" }
             return flowOf(ExtensionIntallInfo(InstallStep.Error, null))
         }
