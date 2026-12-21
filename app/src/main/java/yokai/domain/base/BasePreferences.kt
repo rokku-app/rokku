@@ -51,6 +51,8 @@ class BasePreferences(private val preferenceStore: PreferenceStore) {
 
     fun alwaysDecodeLongStripWithSSIV() = preferenceStore.getBoolean("pref_always_decode_long_strip_with_ssiv", false)
 
+    fun highQualityRenderer() = preferenceStore.getBoolean("pref_high_quality_renderer_key", false)
+
     fun composeLibrary() = preferenceStore.getBoolean("pref_use_compose_library", false)
 
     fun appIcon() = preferenceStore.getEnum("pref_app_icon", AppIcons.DEFAULT)

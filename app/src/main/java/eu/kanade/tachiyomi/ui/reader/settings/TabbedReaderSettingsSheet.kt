@@ -13,6 +13,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.databinding.ReaderColorFilterBinding
 import eu.kanade.tachiyomi.ui.main.SearchActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuSettingsView
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.view.collapse
 import eu.kanade.tachiyomi.util.view.expand
@@ -40,6 +42,8 @@ class TabbedReaderSettingsSheet(
         R.layout.reader_color_filter,
         null,
     ) as ReaderFilterView
+    private val webGpuView: WebGpuSettingsView? =
+        (readerActivity.viewer as? WebGpuViewer)?.let { WebGpuSettingsView(readerActivity, it) }
 
     var showWebtoonView: Boolean = run {
         val mangaViewer = readerActivity.viewModel.getMangaReadingMode()
@@ -58,16 +62,18 @@ class TabbedReaderSettingsSheet(
         }
     }
 
-    override fun getTabViews(): List<View> = listOf(
+    override fun getTabViews(): List<View> = listOfNotNull(
         generalView,
         pagedView,
         filterView,
+        webGpuView,
     )
 
-    override fun getTabTitles(): List<StringResource> = listOf(
+    override fun getTabTitles(): List<StringResource> = listOfNotNull(
         MR.strings.general,
         if (showWebtoonView) MR.strings.long_strip else MR.strings.paged,
         MR.strings.custom_filter,
+        webGpuView?.let { MR.strings.high_quality_renderer },
     )
 
     init {
@@ -120,7 +126,7 @@ class TabbedReaderSettingsSheet(
                         }
                     }
                     readerActivity.binding.appBar.isInvisible = tab?.position == filterTabIndex
-                    if (tab?.position == 2) {
+                    if (isFilterTab) {
                         sheetBehavior.skipCollapsed = false
                         sheetBehavior.peekHeight = 110.dpToPx
                         filterView.setWindowBrightness()

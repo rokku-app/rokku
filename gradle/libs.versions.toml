@@ -42,6 +42,7 @@ flexbox = { module = "com.google.android.flexbox:flexbox", version = "3.0.0" }
 flexible-adapter-ui = { module = "eu.davidea:flexible-adapter-ui", version = "1.0.0" }
 flexible-adapter = { module = "eu.davidea:flexible-adapter", version = "5.1.0" }
 image-decoder = { module = "ca.mpreg:imagedecoder", version = "18" }
+webgpuviewer = { module = "ca.mpreg:webgpuviewer", version = "60" }
 
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 

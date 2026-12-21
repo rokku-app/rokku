@@ -239,6 +239,7 @@ dependencies {
     implementation(libs.bundles.coil)
     implementation(libs.subsamplingscaleimageview)
     implementation(libs.image.decoder)
+    implementation(libs.webgpuviewer)
 
     // Sort
     implementation(libs.java.nat.sort)

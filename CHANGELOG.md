@@ -17,6 +17,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added auto scroll to the reader: the long strip scrolls and the paged reader turns pages on its own, at a speed you set with the buttons in the reader menu, until you touch the screen (Settings > Reader > Auto scroll)
 - Added preferred scanlator groups to the chapter filter sheet: rank a manga's groups and automatic downloads get only one version of each chapter, from the highest ranked group that has it, falling back to another group instead of skipping the chapter
 - Added "Chapters with no group listed" to the scanlator group filter and the preferred groups, so chapters without a group can be hidden or ranked like any other group
+- Added an experimental high quality renderer for the reader (Settings > Advanced > Use high quality renderer), from Mihon: sharper page scaling, page turn animations, dual page view, display cutout handling and custom shaders, set in a new tab of the reader settings sheet; devices that can't run it keep the standard reader
 
 ### Changes
 - Sped up loading the library, the reading history and the Recents tab on large libraries

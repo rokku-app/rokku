@@ -71,6 +71,7 @@ import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
 import androidx.window.layout.DisplayFeature
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import ca.mpreg.webgpuviewer.renderer.WebGpuRenderer
 import co.touchlab.kermit.Logger
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -115,6 +116,8 @@ import eu.kanade.tachiyomi.ui.reader.viewer.pager.L2RPagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.VerticalPagerViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.webgpu.WebGpuViewerContinuous
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -278,6 +281,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
     private val connectionsPreferences: ConnectionsPreferences by injectLazy()
     companion object {
+        // Once a process: whether the device supports WebGPU does not change while it runs.
+        private var highQualityRendererWarned = false
 
         private const val PAGE_FLASH_WHITE = 1
         private const val PAGE_FLASH_BLACK = 2
@@ -521,6 +526,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
      */
     override fun onDestroy() {
         super.onDestroy()
+        if (WebGpuRenderer.onDeviceLost === onHighQualityRendererLost) WebGpuRenderer.onDeviceLost = null
         viewer?.destroy()
         binding.chaptersSheet.chaptersBottomSheet.adapter = null
         viewer = null
@@ -1527,6 +1533,37 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         setAutoScrollControlsAlpha()
     }
 
+    private val onHighQualityRendererLost: () -> Unit = {
+        runOnUiThread {
+            if (!isDestroyed && viewer is WebGpuViewer) {
+                highQualityRendererWarned = true
+                toast(MR.strings.webgpu_device_lost, Toast.LENGTH_LONG)
+                recreate()
+            }
+        }
+    }
+
+    // The library keeps a lost device for the rest of the process, which would leave the page black: the recreated
+    // reader finds the renderer unavailable and opens the standard viewer.
+    private fun watchHighQualityRenderer() {
+        WebGpuRenderer.onDeviceLost = onHighQualityRendererLost
+    }
+
+    private fun isHighQualityRendererAvailable(): Boolean {
+        val available = try {
+            WebGpuRenderer.isAvailable
+        } catch (e: LinkageError) {
+            Logger.e(e) { "High quality renderer failed to load" }
+            false
+        }
+        if (!available && !highQualityRendererWarned) {
+            Logger.w { "High quality renderer unavailable: ${runCatching { WebGpuRenderer.unavailableReason }.getOrNull()}" }
+            highQualityRendererWarned = true
+            toast(MR.strings.webgpu_unsupported, Toast.LENGTH_LONG)
+        }
+        return available
+    }
+
     /**
      * Called from the view model when a manga is ready. Used to instantiate the appropriate viewer
      * and the binding.toolbar title.
@@ -1536,13 +1573,24 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         val prevViewer = viewer
         val noDefault = manga.viewer_flags == -1
         val mangaViewer = viewModel.getMangaReadingMode()
-        val newViewer = when (mangaViewer) {
-            ReadingModeType.LEFT_TO_RIGHT.flagValue -> L2RPagerViewer(this)
-            ReadingModeType.VERTICAL.flagValue -> VerticalPagerViewer(this)
-            ReadingModeType.LONG_STRIP.flagValue -> WebtoonViewer(this)
-            ReadingModeType.CONTINUOUS_VERTICAL.flagValue -> WebtoonViewer(this, hasMargins = true)
-            else -> R2LPagerViewer(this)
+        val newViewer = if (basePreferences.highQualityRenderer().get() && isHighQualityRendererAvailable()) {
+            when (mangaViewer) {
+                ReadingModeType.LEFT_TO_RIGHT.flagValue -> WebGpuViewer(this, isReversed = false, isVertical = false)
+                ReadingModeType.VERTICAL.flagValue -> WebGpuViewer(this, isReversed = false, isVertical = true)
+                ReadingModeType.LONG_STRIP.flagValue -> WebGpuViewerContinuous(this, useGap = false)
+                ReadingModeType.CONTINUOUS_VERTICAL.flagValue -> WebGpuViewerContinuous(this, useGap = true)
+                else -> WebGpuViewer(this, isReversed = true, isVertical = false)
+            }
+        } else {
+            when (mangaViewer) {
+                ReadingModeType.LEFT_TO_RIGHT.flagValue -> L2RPagerViewer(this)
+                ReadingModeType.VERTICAL.flagValue -> VerticalPagerViewer(this)
+                ReadingModeType.LONG_STRIP.flagValue -> WebtoonViewer(this)
+                ReadingModeType.CONTINUOUS_VERTICAL.flagValue -> WebtoonViewer(this, hasMargins = true)
+                else -> R2LPagerViewer(this)
+            }
         }
+        if (newViewer is WebGpuViewer) watchHighQualityRenderer()
 
         if (noDefault && viewModel.manga?.readingModeType!! > 0 &&
             viewModel.manga?.readingModeType!! != preferences.defaultReadingMode().get()

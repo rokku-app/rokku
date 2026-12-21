@@ -443,6 +443,12 @@ class SettingsAdvancedLegacyController : SettingsLegacyController() {
             }
 
             switchPreference {
+                bindTo(basePreferences.highQualityRenderer())
+                titleMRes = MR.strings.pref_high_quality_renderer
+                summaryMRes = MR.strings.pref_high_quality_renderer_summary
+            }
+
+            switchPreference {
                 bindTo(readerPreferences.debugMode())
                 titleMRes = MR.strings.pref_reader_debug_mode
             }
