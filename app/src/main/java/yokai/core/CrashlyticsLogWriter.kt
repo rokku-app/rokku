@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.data.track.myanimelist.MALTokenExpired
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.isAuthError
 import eu.kanade.tachiyomi.network.isServerError
+import eu.kanade.tachiyomi.source.LocalChapterNotFoundException
 import eu.kanade.tachiyomi.source.SourceNotFoundException
 import eu.kanade.tachiyomi.ui.reader.loader.MissingDownloadedPageException
 import eu.kanade.tachiyomi.ui.reader.loader.SourceNotInstalledException
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import nl.adaptivity.xmlutil.serialization.XmlParsingException
 import org.jsoup.HttpStatusException
+import java.io.EOFException
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -239,6 +241,12 @@ class CrashlyticsLogWriter : LogWriter() {
      * Also skips the DNS-over-HTTPS provider answering a lookup with a 5xx ("response: 502 ",
      * okhttp's DnsOverHttps message, same category as UnknownHostException) and the JMComic
      * extension reporting its own server error ("禁漫服务器异常，请稍后重试").
+     *
+     * Also skips an HTTP/2 stream the server closed mid-body (a message-less EOFException thrown
+     * from okhttp's http2 package), a local-library chapter file that is no longer there, a
+     * Russian paid-chapter notice ("Глава платная. "), an extension finding no images on the
+     * site's mobile reader page, and DownloadManager failing because external storage is
+     * unavailable.
      */
     internal fun Throwable.isIgnoredForCrashlytics(): Boolean {
         var current: Throwable? = this
@@ -260,7 +268,17 @@ class CrashlyticsLogWriter : LogWriter() {
                 is NoPagesException,
                 // A malformed ComicInfo.xml in the user's own local-library folder; LocalSource already logs and skips it.
                 is XmlParsingException,
+                // The local-library chapter file was moved, deleted or its storage is unmounted; the reader shows the message.
+                is LocalChapterNotFoundException,
                 -> return true
+
+                // The server closing an HTTP/2 stream mid-body; okhttp raises it with no message.
+                is EOFException -> if (
+                    current.message == null &&
+                    current.stackTrace.firstOrNull()?.className?.startsWith("okhttp3.internal.http2.") == true
+                ) {
+                    return true
+                }
 
                 is HttpException -> if (
                     current.isAuthError || current.isServerError ||
@@ -325,6 +343,9 @@ class CrashlyticsLogWriter : LogWriter() {
                     current.message == "Could not decode split image region" ||
                     current.message == "Failed to read the page list" ||
                     current.message == "getMangaUpdate must not be called concurrently for same manga" ||
+                    current.message == "No images found on the mobile reader page" ||
+                    // DownloadManager.Request when the device's external storage is unavailable.
+                    current.message == "Failed to get external storage files directory" ||
                     current.message?.startsWith("Calls to setForegroundAsync() must complete before") == true
                 ) {
                     return true
@@ -434,6 +455,7 @@ class CrashlyticsLogWriter : LogWriter() {
             if (current.message?.startsWith("Exception in CronetUrlRequest: net::ERR_") == true) return true
             if (current.message?.startsWith("Image src not found at ") == true) return true
             if (current.message?.startsWith("URL серии изменился. Перенесите/мигрируйте с ") == true) return true
+            if (current.message?.startsWith("Глава платная. ") == true) return true
             if (current.message?.matches(EXTENSION_UNKNOWN_SEARCH_TERM) == true) return true
             if (current.message?.matches(EXTENSION_RATE_LIMIT) == true) return true
             // The user hasn't installed (or trusted) the Keiyoushi Runtime extension some sources need.

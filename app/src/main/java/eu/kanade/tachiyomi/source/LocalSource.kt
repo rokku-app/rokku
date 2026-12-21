@@ -434,7 +434,7 @@ class LocalSource(private val context: Context) : CatalogueSource, UnmeteredSour
             .firstOrNull()
 
         if (chapFile == null || !chapFile.exists()) {
-            throw Exception(context.getString(MR.strings.chapter_not_found))
+            throw LocalChapterNotFoundException(context.getString(MR.strings.chapter_not_found))
         }
 
         return getFormat(chapFile)
@@ -535,5 +535,7 @@ class LocalSource(private val context: Context) : CatalogueSource, UnmeteredSour
         data class Epub(val file: UniFile) : Format()
     }
 }
+
+class LocalChapterNotFoundException(message: String) : Exception(message)
 
 private val SUPPORTED_ARCHIVE_TYPES = listOf("zip", "cbz", "rar", "cbr", "7z", "cb7", "tar", "cbt")
