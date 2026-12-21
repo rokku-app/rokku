@@ -638,20 +638,19 @@ class PagerPageHolder(
                 Logger.e { "Cannot split page ${e.message}" }
                 return imageSource
             }
+            if (imageBitmap == null) {
+                Logger.w { "Cannot split page, BitmapFactory could not decode it" }
+                return imageSource
+            }
             val isLTR = (viewer !is R2LPagerViewer).xor(viewer.config.invertDoublePages)
-            return try {
-                ImageUtil.splitBitmap(imageBitmap, (page.firstHalf == false).xor(!isLTR)) {
-                    scope.launchUI {
-                        if (it == 100) {
-                            progressIndicator.completeAndFadeOut()
-                        } else {
-                            progressIndicator.setProgress(it)
-                        }
+            return ImageUtil.splitBitmap(imageBitmap, (page.firstHalf == false).xor(!isLTR)) {
+                scope.launchUI {
+                    if (it == 100) {
+                        progressIndicator.completeAndFadeOut()
+                    } else {
+                        progressIndicator.setProgress(it)
                     }
                 }
-            } catch (e: NullPointerException) {
-                Logger.e(e) { "Cannot split page" }
-                imageSource
             }
         }
 
@@ -667,18 +666,14 @@ class PagerPageHolder(
                     return imageSource
                 }
 
-                val height: Int
-                val width: Int
-
-                try {
-                    height = imageBitmap.height
-                    width = imageBitmap.width
-                } catch (e: NullPointerException) {
+                if (imageBitmap == null) {
                     page.longPage = true
                     splitDoublePages()
-                    Logger.e(e) { "Unable to retrieve bitmap size" }
+                    Logger.w { "Unable to retrieve bitmap size, BitmapFactory could not decode the page" }
                     return imageSource
                 }
+                val height = imageBitmap.height
+                val width = imageBitmap.width
 
                 return if (height < width) {
                     closeSources(imageSource)
