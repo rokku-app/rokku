@@ -525,6 +525,8 @@ class MangaHeaderHolder(
                     SManga.PUBLISHING_FINISHED -> MR.strings.publishing_finished
                     SManga.CANCELLED -> MR.strings.cancelled
                     SManga.ON_HIATUS -> MR.strings.on_hiatus
+                    SManga.DROPPED -> MR.strings.dropped
+                    SManga.UPCOMING -> MR.strings.upcoming
                     else -> MR.strings.unknown_status
                 },
             )
@@ -629,7 +631,7 @@ class MangaHeaderHolder(
             )
             val colorStateList = ColorStateList(states, colors)
             if (manga.genre.isNullOrBlank().not()) {
-                (manga.getGenres() ?: emptyList()).map { genreText ->
+                manga.genres.map { genreText ->
                     val chip = LayoutInflater.from(binding.root.context).inflate(
                         R.layout.genre_chip,
                         this,

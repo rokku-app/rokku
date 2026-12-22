@@ -9,12 +9,12 @@ import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.LocalSource
+import eu.kanade.tachiyomi.source.ResolvableSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.source.online.ResolvableSource
 import eu.kanade.tachiyomi.source.online.UriType
 import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
 import eu.kanade.tachiyomi.util.system.launchIO
@@ -38,6 +38,7 @@ import yokai.domain.manga.interactor.InsertManga
 import yokai.domain.manga.interactor.UpdateManga
 import java.util.Date
 import java.util.Locale
+import eu.kanade.tachiyomi.source.online.ResolvableSource as LegacyResolvableSource
 
 /**
  * Presenter of [GlobalSearchController]
@@ -299,10 +300,20 @@ open class GlobalSearchPresenter(
      *
      * @return the matching source, or null if none recognize [query] as a manga URL.
      */
-    private fun getResolvableMangaSource(query: String): ResolvableSource? {
-        return sourceManager.getCatalogueSources()
-            .filterIsInstance<ResolvableSource>()
-            .firstOrNull { it.getUriType(query) == UriType.Manga }
+    private fun getResolvableMangaSource(query: String): CatalogueSource? {
+        return sourceManager.getCatalogueSources().firstOrNull {
+            when (it) {
+                is ResolvableSource -> it.isResolvable(query)
+                is LegacyResolvableSource -> it.getUriType(query) == UriType.Manga
+                else -> false
+            }
+        }
+    }
+
+    private suspend fun resolveManga(source: CatalogueSource, query: String): SManga? = when (source) {
+        is ResolvableSource -> (source.resolve(query) as? ResolvableSource.Resource.Manga)?.manga
+        is LegacyResolvableSource -> source.getManga(query)
+        else -> null
     }
 
     private var urlSearchJob: Job? = null
@@ -338,7 +349,7 @@ open class GlobalSearchPresenter(
         urlSearchJob = presenterScope.launch {
             try {
                 val (source, sManga) = if (resolvableSource != null) {
-                    val resolvedManga = resolvableSource.getManga(query) ?: run {
+                    val resolvedManga = resolveManga(resolvableSource, query) ?: run {
                         withUIContext { view?.onUrlSearchFailed(query) }
                         return@launch
                     }
@@ -416,7 +427,7 @@ open class GlobalSearchPresenter(
             chapters = emptyList(),
             fetchDetails = true,
             fetchChapters = false,
-        ).manga
+        ).manga()
         manga.copyFrom(networkManga)
         manga.initialized = true
         updateManga.await(manga.toMangaUpdate())

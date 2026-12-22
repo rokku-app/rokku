@@ -423,12 +423,13 @@ suspend fun fetchAndApplyMangaUpdateOnAdd(
     try {
         val update = source.getMangaUpdate(manga.copy(), emptyList(), fetchDetails, fetchChapters)
         if (fetchDetails) {
-            manga.copyFrom(update.manga)
+            manga.copyFrom(update.manga())
             manga.initialized = true
             updateManga.await(manga.toMangaUpdate())
         }
-        if (fetchChapters && update.chapters.isNotEmpty()) {
-            syncChaptersWithSource(update.chapters, manga, source)
+        val chapters = if (fetchChapters) update.chapters() else emptyList()
+        if (chapters.isNotEmpty()) {
+            syncChaptersWithSource(chapters, manga, source)
         }
     } catch (e: Exception) {
         Logger.w(e) { "Failed to fetch metadata/chapters on add for mangaId=${manga.id} source=${source.id}" }

@@ -64,8 +64,8 @@ class MangaPlus(delegate: HttpSource) :
                 fetchDetails = cachedManga == null,
                 fetchChapters = true,
             )
-            val manga = cachedManga ?: update.manga
-            val chapters = update.chapters
+            val manga = cachedManga ?: update.manga()
+            val chapters = update.chapters()
             val context = Injekt.get<PreferencesHelper>().context
             val trueChapter = chapters.find { it.url == url }?.toChapter() ?: error(
                 context.getString(MR.strings.chapter_not_found),

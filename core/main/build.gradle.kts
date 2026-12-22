@@ -64,6 +64,8 @@ kotlin {
                 api(libs.unifile)
 
                 implementation(libs.libarchive)
+
+                implementation(libs.image.decoder)
             }
         }
         // iosMain {

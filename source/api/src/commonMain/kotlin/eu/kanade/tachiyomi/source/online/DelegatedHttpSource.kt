@@ -357,12 +357,12 @@ abstract class DelegatedHttpSource(val delegate: HttpSource) : HttpSource() {
 
     @Deprecated("Use getMangaUpdateByUrl instead", ReplaceWith("getMangaUpdateByUrl(url)"))
     open suspend fun getMangaDetailsByUrl(url: String): SManga {
-        return getMangaUpdateByUrl(url, fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdateByUrl(url, fetchDetails = true, fetchChapters = false).manga()
     }
 
     @Deprecated("Use getMangaUpdateByUrl instead", ReplaceWith("getMangaUpdateByUrl(url)"))
     open suspend fun getChapterListByUrl(url: String): List<SChapter> {
-        return getMangaUpdateByUrl(url, fetchDetails = false, fetchChapters = true).chapters
+        return getMangaUpdateByUrl(url, fetchDetails = false, fetchChapters = true).chapters()
     }
 
     protected open fun ensureDelegateCompatible() {

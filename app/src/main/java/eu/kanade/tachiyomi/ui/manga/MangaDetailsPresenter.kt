@@ -82,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
@@ -633,8 +634,12 @@ class MangaDetailsPresenter(
                         fetchDetails = true,
                         fetchChapters = true,
                     )
-                    applyMangaDetailsUpdate(update.manga)
-                    applyChapterListUpdate(update.chapters, manualFetch)
+                    val (networkManga, networkChapters) = coroutineScope {
+                        val chapters = async { update.chapters() }
+                        update.manga() to chapters.await()
+                    }
+                    applyMangaDetailsUpdate(networkManga)
+                    applyChapterListUpdate(networkChapters, manualFetch)
                     return@withIOContext
                 } catch (e: CancellationException) {
                     throw e
@@ -652,7 +657,7 @@ class MangaDetailsPresenter(
                         chapters = emptyList(),
                         fetchDetails = true,
                         fetchChapters = false,
-                    ).manga
+                    ).manga()
                     applyMangaDetailsUpdate(networkManga)
                 } catch (e: CancellationException) {
                     throw e
@@ -674,7 +679,7 @@ class MangaDetailsPresenter(
                         chapters = existingChapters,
                         fetchDetails = false,
                         fetchChapters = true,
-                    ).chapters
+                    ).chapters()
                     applyChapterListUpdate(networkChapters, manualFetch)
                 } catch (e: CancellationException) {
                     throw e

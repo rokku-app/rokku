@@ -28,6 +28,7 @@ import eu.kanade.tachiyomi.data.database.models.prepareCoverUpdate
 import eu.kanade.tachiyomi.data.download.DownloadJob
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.preference.CANCELLED_STATUSES
 import eu.kanade.tachiyomi.data.preference.DEVICE_BATTERY_NOT_LOW
 import eu.kanade.tachiyomi.data.preference.DEVICE_CHARGING
 import eu.kanade.tachiyomi.data.preference.DEVICE_ONLY_ON_WIFI
@@ -306,7 +307,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                                 chapters = emptyList(),
                                 fetchDetails = true,
                                 fetchChapters = false,
-                            ).manga
+                            ).manga()
                         } catch (e: java.lang.Exception) {
                             Logger.e(e)
                             null
@@ -483,15 +484,26 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                 Logger.w(e) { "Failed fetching details for ${manga.manga.title}, updating chapters only" }
                 source.getMangaUpdate(manga.manga.copy(), savedChapters, fetchDetails = false, fetchChapters = true)
             }
+            val (networkManga, fetchedChapters) = coroutineScope {
+                val chapters = async { mangaUpdate.chapters() }
+                val details = try {
+                    mangaUpdate.manga()
+                } catch (e: Exception) {
+                    if (saveDetails || e is CancellationException || e.isSourceUnreachable()) throw e
+                    Logger.w(e) { "Failed fetching details for ${manga.manga.title}, updating chapters only" }
+                    null
+                }
+                details to chapters.await()
+            }
             // Applied before chapters are synced, matching Mihon's UpdateMangaFromRemote
             // (awaitUpdateFromSource runs before syncChaptersWithSource).
-            if (saveDetails) {
-                applyMangaDetailsUpdate(manga, mangaUpdate.manga)
-            } else {
-                saveMemo(manga, mangaUpdate.manga)
+            if (networkManga != null) {
+                if (saveDetails) {
+                    applyMangaDetailsUpdate(manga, networkManga)
+                } else {
+                    saveMemo(manga, networkManga)
+                }
             }
-
-            val fetchedChapters = mangaUpdate.chapters
 
             if (fetchedChapters.isNotEmpty()) {
                 val newChapters = syncChaptersWithSource(fetchedChapters, manga.manga, source)
@@ -581,7 +593,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                     skippedUpdates[manga.manga] = context.getString(MR.strings.skipped_reason_completed)
                 }
 
-                MANGA_CANCELLED in restrictions && manga.manga.status == SManga.CANCELLED -> {
+                MANGA_CANCELLED in restrictions && manga.manga.status in CANCELLED_STATUSES -> {
                     skippedUpdates[manga.manga] = context.getString(MR.strings.skipped_reason_cancelled)
                 }
 

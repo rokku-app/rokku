@@ -51,8 +51,8 @@ class Cubari(delegate: HttpSource) :
                 fetchDetails = cachedManga == null,
                 fetchChapters = true,
             )
-            val manga = cachedManga ?: update.manga
-            val chapters = update.chapters
+            val manga = cachedManga ?: update.manga()
+            val chapters = update.chapters()
             val context = Injekt.get<PreferencesHelper>().context
             val trueChapter = findChapter(chapters, cubariType, chapterNumber)?.toChapter()
                 ?: error(

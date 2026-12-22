@@ -544,6 +544,8 @@ fun Context.mapStatus(status: Int): String {
             SManga.PUBLISHING_FINISHED -> MR.strings.publishing_finished
             SManga.CANCELLED -> MR.strings.cancelled
             SManga.ON_HIATUS -> MR.strings.on_hiatus
+            SManga.DROPPED -> MR.strings.dropped
+            SManga.UPCOMING -> MR.strings.upcoming
             else -> MR.strings.unknown
         },
     )

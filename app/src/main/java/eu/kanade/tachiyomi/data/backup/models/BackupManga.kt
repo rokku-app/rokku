@@ -152,7 +152,7 @@ data class BackupManga(
                     backupManga.customArtist = it.artist
                     backupManga.customAuthor = it.author
                     backupManga.customDescription = it.description
-                    backupManga.customGenre = it.getGenres()
+                    backupManga.customGenre = it.genres.ifEmpty { null }
                     backupManga.customStatus = it.status
                 }
             }

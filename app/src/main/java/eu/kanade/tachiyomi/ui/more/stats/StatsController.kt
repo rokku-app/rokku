@@ -125,7 +125,7 @@ class StatsController : BaseLegacyController<StatsControllerBinding>() {
     }
 
     private fun Manga.getTags(): List<String> {
-        return getGenres()?.map { it.uppercase() } ?: emptyList()
+        return genres.map { it.uppercase() }
     }
 
     private fun handleStatusDistribution() {
@@ -135,7 +135,7 @@ class StatsController : BaseLegacyController<StatsControllerBinding>() {
 
         val mangaStatusDistributionList = statusMap.mapNotNull { (status, color) ->
             val libraryCount = mangaDistinct.count { it.manga.status == status }
-            if (status == SManga.UNKNOWN && libraryCount == 0) return@mapNotNull null
+            if (libraryCount == 0 && status in StatsHelper.HIDDEN_WHEN_EMPTY) return@mapNotNull null
             pieEntries.add(PieEntry(libraryCount.toFloat(), activity!!.mapStatus(status)))
             StatusDistributionItem(activity!!.mapStatus(status), libraryCount, color)
         }

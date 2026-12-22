@@ -10,6 +10,8 @@
 -keep class eu.kanade.tachiyomi.source.CatalogueSource$DefaultImpls { public protected *; }
 -keep class eu.kanade.tachiyomi.source.ConfigurableSource { public protected *; }
 -keep class eu.kanade.tachiyomi.source.ConfigurableSource$DefaultImpls { public protected *; }
+-keep class eu.kanade.tachiyomi.source.ResolvableSource { public protected *; }
+-keep class eu.kanade.tachiyomi.source.ResolvableSource$Resource* { public protected *; }
 -keep class eu.kanade.tachiyomi.source.SourceFactory { public protected *; }
 -keep class eu.kanade.tachiyomi.source.UnmeteredSource { public protected *; }
 

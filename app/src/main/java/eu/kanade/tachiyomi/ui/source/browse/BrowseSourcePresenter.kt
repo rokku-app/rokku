@@ -371,7 +371,7 @@ open class BrowseSourcePresenter(
                 chapters = emptyList(),
                 fetchDetails = true,
                 fetchChapters = false,
-            ).manga
+            ).manga()
             manga.copyFrom(networkManga)
             manga.initialized = true
             updateManga.await(manga.toMangaUpdate())

@@ -15,6 +15,19 @@ open class Page(
     @Transient var uri: Uri? = null, // Deprecated but can't be deleted due to extensions
 ) : ProgressListener {
 
+    /**
+     * [musicKey] is accepted so sources built against tachiyomix 1.7 can make pages, but there is no music
+     * player, so the key is dropped.
+     *
+     * @since tachiyomix 1.7
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(
+        url: String = "",
+        imageUrl: String? = null,
+        musicKey: String? = null,
+    ) : this(0, url, imageUrl, null)
+
     val number: Int
         get() = index + 1
 

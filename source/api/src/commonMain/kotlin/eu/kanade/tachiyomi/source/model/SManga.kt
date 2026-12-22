@@ -21,6 +21,17 @@ interface SManga : Serializable {
 
     var genre: String?
 
+    /**
+     * Genres of the manga, backed by [genre].
+     *
+     * @since tachiyomix 1.7
+     */
+    var genres: List<String>
+        get() = genre.splitList()
+        set(value) {
+            genre = value.joinToString().ifEmpty { null }
+        }
+
     var update_strategy: UpdateStrategy
 
     var initialized: Boolean
@@ -38,11 +49,6 @@ interface SManga : Serializable {
      */
     var memo: JsonObject
 
-    fun getGenres(): List<String>? {
-        if (genre.isNullOrBlank()) return null
-        return genre?.split(", ")?.map { it.trim() }?.filterNot { it.isBlank() }?.distinct()
-    }
-
     fun copy() = create().also {
         it.url = url
         it.title = title
@@ -57,6 +63,25 @@ interface SManga : Serializable {
         it.memo = safeMemo()
     }
 
+    /**
+     * Age-based content rating of a manga.
+     *
+     * @since tachiyomix 1.7
+     */
+    enum class ContentRating {
+        /** Suitable for all ages. */
+        Everyone,
+
+        /** Suitable for teens. May contain violence, suggestive themes or strong language. */
+        Teen,
+
+        /** Suitable for mature readers. May contain intense violence, gore, sexual content or strong language. */
+        Mature,
+
+        /** Suitable for adults only. */
+        Adults,
+    }
+
     companion object {
         const val UNKNOWN = 0
         const val ONGOING = 1
@@ -65,6 +90,20 @@ interface SManga : Serializable {
         const val PUBLISHING_FINISHED = 4
         const val CANCELLED = 5
         const val ON_HIATUS = 6
+
+        /**
+         * The source stopped releasing the manga, while its publication goes on.
+         *
+         * @since tachiyomix 1.7
+         */
+        const val DROPPED = 7
+
+        /**
+         * The manga is announced but hasn't started publishing.
+         *
+         * @since tachiyomix 1.7
+         */
+        const val UPCOMING = 8
 
         fun create(): SManga {
             return SMangaImpl()
@@ -80,3 +119,6 @@ fun SManga.safeMemo(): JsonObject = try {
 } catch (_: LinkageError) {
     JsonObject(emptyMap())
 }
+
+internal fun String?.splitList(): List<String> =
+    orEmpty().split(", ").map { it.trim() }.filterNot { it.isBlank() }.distinct()

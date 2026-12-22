@@ -177,7 +177,7 @@ class EditMangaDialog : DialogController {
                     )?.chop(20)}"
             }
         }
-        setGenreTags(manga.getGenres().orEmpty())
+        setGenreTags(manga.genres)
         if (!isLocal) {
             binding.mangaStatus.originalPosition = manga.originalStatus
             binding.seriesType.originalPosition = manga.seriesType(true) - 1
@@ -187,7 +187,7 @@ class EditMangaDialog : DialogController {
                 binding.seriesType.originalIcon = bitD ?: icon
             }
         }
-        binding.mangaStatus.setSelection(manga.status.coerceIn(SManga.UNKNOWN, SManga.ON_HIATUS))
+        binding.mangaStatus.setSelection(manga.status.coerceIn(SManga.UNKNOWN, SManga.UPCOMING))
         val oldType = manga.seriesType()
         binding.seriesType.setSelection(oldType - 1)
         binding.seriesType.onItemSelectedListener = {
