@@ -12,6 +12,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 > **Backup before updating is recommended.** This version changes the database schema. The change can't be undone, so older versions can't open the updated database. Create a backup in Settings > Data and storage before updating.
 
+> **This is the last version to support extensions made for Tachiyomi (extension library 1.4).** The next version won't load them. Extensions from up-to-date repos, such as Keiyoushi's, already use the newer library and aren't affected. If a source you use stops being listed after that, install its current version or migrate its entries to another source.
+
 ### Additions
 - Added each extension repo's icon to the repo list, when the repo provides one
 - Added auto scroll to the reader: the long strip scrolls and the paged reader turns pages on its own, at a speed you set with the buttons in the reader menu, until you touch the screen (Settings > Reader > Auto scroll)
