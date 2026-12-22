@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.data.track.mangaupdates.MangaUpdates
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
 import eu.kanade.tachiyomi.data.track.shikimori.Shikimori
 import eu.kanade.tachiyomi.data.track.suwayomi.Suwayomi
+import eu.kanade.tachiyomi.source.model.SManga
 
 class TrackManager(context: Context) {
 
@@ -27,6 +28,18 @@ class TrackManager(context: Context) {
         const val SUWAYOMI = 9L
         const val HIKKA = 10L
         const val MANGABAKA = 11L
+
+        fun sourceTracker(serviceId: Long): SManga.Tracker? = when (serviceId) {
+            MYANIMELIST -> SManga.Tracker.MyAnimeList
+            ANILIST -> SManga.Tracker.AniList
+            KITSU -> SManga.Tracker.Kitsu
+            SHIKIMORI -> SManga.Tracker.Shikimori
+            BANGUMI -> SManga.Tracker.Bangumi
+            MANGA_UPDATES -> SManga.Tracker.MangaUpdates
+            HIKKA -> SManga.Tracker.Hikka
+            MANGABAKA -> SManga.Tracker.MangaBaka
+            else -> null
+        }
     }
 
     val myAnimeList = MyAnimeList(context, MYANIMELIST)

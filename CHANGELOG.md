@@ -22,6 +22,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added an experimental high quality renderer for the reader (Settings > Advanced > Use high quality renderer), from Mihon: sharper page scaling, page turn animations, dual page view, display cutout handling and custom shaders, set in a new tab of the reader settings sheet; devices that can't run it keep the standard reader
 - Added more chapter details to the chapter list, for sources that provide them: a lock on chapters that have to be unlocked on the source, when they unlock, volume, language, views, likes and notes
 - Added chapter thumbnails to the chapter list, for sources that provide them; turn them on with "Show chapter thumbnails" in the chapter filter sheet
+- Added more entry details below the description, for sources that provide them: rating, views, likes, followers, content rating, languages, alternative titles, links and other information
+- Added support for sources that tell which reading mode an entry uses; it applies the first time you open the entry, and your own choice still wins
+- Added the source's match to tracker searches: when the source knows the entry on that tracker, it comes first and already marked
 
 ### Changes
 - Going back to an earlier version now keeps the library working, instead of crashing on launch because the database is newer; this works for going back to this version or later, not to 1.9.1 and earlier

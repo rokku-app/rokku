@@ -242,6 +242,7 @@ class ReaderViewModel(
             try {
                 val manga = getManga.awaitById(mangaId)
                 if (manga != null) {
+                    getManga.loadDetails(manga)
                     mutableState.update { it.copy(manga = manga) }
                     if (chapterId == -1L) {
                         chapterId = initialChapterId
@@ -777,7 +778,8 @@ class ReaderViewModel(
         if (manga.viewer_flags == -1) {
             val cantSwitchToLTR =
                 (
-                    readerType == ReadingModeType.LEFT_TO_RIGHT.flagValue &&
+                    manga.details?.readingMode == null &&
+                        readerType == ReadingModeType.LEFT_TO_RIGHT.flagValue &&
                         default != ReadingModeType.RIGHT_TO_LEFT.flagValue
                     )
             if (manga.viewer_flags == -1) {

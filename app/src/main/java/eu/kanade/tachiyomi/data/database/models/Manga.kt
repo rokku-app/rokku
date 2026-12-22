@@ -99,6 +99,13 @@ fun Manga.seriesType(
  * read types
  */
 fun Manga.defaultReaderType(): Int {
+    details?.readingMode?.let {
+        return when (it) {
+            SManga.ReadingMode.RightToLeft -> ReadingModeType.RIGHT_TO_LEFT
+            SManga.ReadingMode.LeftToRight -> ReadingModeType.LEFT_TO_RIGHT
+            SManga.ReadingMode.LongStrip -> ReadingModeType.LONG_STRIP
+        }.flagValue
+    }
     val sourceName = Injekt.get<SourceManager>().getOrStub(source).name
     val currentTags = genre?.split(",")?.map { it.trim().lowercase(Locale.US) } ?: emptyList()
     return if (currentTags.any { tag ->

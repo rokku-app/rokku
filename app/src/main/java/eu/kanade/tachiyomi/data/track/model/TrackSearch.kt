@@ -44,6 +44,10 @@ class TrackSearch : Track {
 
     var start_date: String = ""
 
+    /** Whether this is the entry a source gives [id] for: most services use a number, Hikka the end of the address. */
+    fun isEntry(id: String): Boolean =
+        media_id.toString() == id || tracking_url.trimEnd('/').substringAfterLast('/') == id
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (javaClass != other?.javaClass) return false

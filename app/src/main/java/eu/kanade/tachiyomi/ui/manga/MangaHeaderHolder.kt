@@ -315,7 +315,8 @@ class MangaHeaderHolder(
 
     private fun setDescription() {
         if (binding != null) {
-            val desc = adapter.controller.mangaPresenter().manga.description?.replace(
+            val presenter = adapter.controller.mangaPresenter()
+            val desc = presenter.manga.description?.replace(
                 "<",
                 "&lt;",
             )?.replace(
@@ -323,9 +324,11 @@ class MangaHeaderHolder(
                 "&gt;",
             )?.replace(Regex("""(?m)^\s*-\s*$"""), "\\-")?.replace(Regex("""(?m)^\s*\*\s*$"""), "\\*")
             binding.mangaSummary.movementMethod = LinkMovementMethod.getInstance()
+            val details = presenter.manga.details?.toMarkdown(itemView.context, presenter.source.lang)
+            val text = listOfNotNull(desc?.trim(), details).filter { it.isNotBlank() }
             binding.mangaSummary.text = when {
-                desc.isNullOrBlank() -> itemView.context.getString(MR.strings.no_description)
-                else -> markwon.toMarkdown(desc.trim())
+                text.isEmpty() -> itemView.context.getString(MR.strings.no_description)
+                else -> markwon.toMarkdown(text.joinToString("\n\n"))
             }
         }
     }

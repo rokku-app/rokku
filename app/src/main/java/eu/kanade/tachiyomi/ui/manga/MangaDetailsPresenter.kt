@@ -232,6 +232,7 @@ class MangaDetailsPresenter(
 
         isLockedFromSearch = controller.shouldLockIfNeeded && SecureActivityDelegate.shouldBeLocked()
         if (!::manga.isInitialized || manga.description == null) runBlocking { refreshMangaFromDb() }
+        runBlocking { getManga.loadDetails(manga) }
         syncData()
 
         presenterScope.launchUI {
@@ -608,6 +609,7 @@ class MangaDetailsPresenter(
 
     suspend fun refreshMangaFromDb(): Manga {
         val dbManga = getManga.awaitById(mangaId)!!
+        getManga.loadDetails(dbManga)
         setCurrentManga(dbManga)
         return dbManga
     }

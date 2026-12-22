@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import androidx.core.widget.TextViewCompat
 import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat
+import dev.icerock.moko.resources.PluralsResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.hideChapterTitle
@@ -224,18 +225,18 @@ class ChapterUtil {
                 },
                 chapter.volume?.let { context.getString(MR.strings.chapter_volume_, it) },
                 chapter.language?.takeIf { it != sourceLang?.lowercase() }?.let(LocaleHelper::getLocalizedDisplayName),
-                chapter.stats.views?.let { context.getString(MR.plurals.views_, it.toQuantity(), formatCount(it)) },
-                chapter.stats.likes?.let { context.getString(MR.plurals.likes_, it.toQuantity(), formatCount(it)) },
+                chapter.stats.views?.let { countText(context, MR.plurals.views_, it) },
+                chapter.stats.likes?.let { countText(context, MR.plurals.likes_, it) },
             )
             // Lines break between facts, not inside one
             val line = facts.joinToString(" • ") { it.replace(' ', '\u00A0') }.ifEmpty { null }
             return listOfNotNull(line, chapter.note).joinToString("\n")
         }
 
-        private fun Long.toQuantity() = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-
-        private fun formatCount(count: Long): String =
-            CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
+        fun countText(context: Context, plural: PluralsResource, count: Long): String {
+            val format = CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT)
+            return context.getString(plural, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), format.format(count))
+        }
 
         @Composable
         fun Chapter.preferredChapterName(manga: Manga): String {

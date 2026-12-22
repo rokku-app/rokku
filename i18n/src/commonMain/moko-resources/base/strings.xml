@@ -654,6 +654,14 @@
     <string name="shader_param_default">Default %1$s</string>
     <string name="shader_param_range">%1$s to %2$s, default %3$s</string>
     <!-- Manga details -->
+    <string name="content_rating">Content rating</string>
+    <string name="content_rating_everyone">Everyone</string>
+    <string name="content_rating_teen">Teen</string>
+    <string name="content_rating_mature">Mature</string>
+    <string name="content_rating_adults">Adults only</string>
+    <string name="original_language">Original language</string>
+    <string name="alternative_titles">Alternative titles</string>
+    <string name="links">Links</string>
     <string name="about_this_">About this %1$s</string>
     <string name="start_reading">Start reading</string>
     <string name="start_reading_chapter_">Start reading Chapter %1$s</string>

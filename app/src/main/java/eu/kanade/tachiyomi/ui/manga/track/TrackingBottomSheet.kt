@@ -35,6 +35,7 @@ import com.mikepenz.fastadapter.adapters.ItemAdapter
 import com.mikepenz.fastadapter.listeners.addClickListener
 import eu.kanade.tachiyomi.data.database.models.customListsSet
 import eu.kanade.tachiyomi.data.track.EnhancedTrackService
+import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.TrackService
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.databinding.TrackChaptersDialogBinding
@@ -328,10 +329,15 @@ class TrackingBottomSheet(private val controller: MangaDetailsController) :
         startTransition()
         binding.searchProgress.visibility = View.GONE
         binding.trackSearchRecycler.visibility = View.VISIBLE
+        val currentTrack = searchingItem?.track
+        val sourceId = searchingItem?.service?.takeIf { currentTrack == null }?.let { service ->
+            TrackManager.sourceTracker(service.id)?.let { presenter.manga.details?.trackers?.get(it) }
+        }
+        val sourceMatch = sourceId?.let { id -> results.find { it.isEntry(id) } }
         searchItemAdapter.set(
-            results.map {
+            results.sortedByDescending { it === sourceMatch }.map {
                 TrackSearchItem(it).apply {
-                    isSelected = it.tracking_url == searchingItem?.track?.tracking_url
+                    isSelected = it === sourceMatch || it.tracking_url == currentTrack?.tracking_url
                 }
             },
         )
@@ -344,7 +350,7 @@ class TrackingBottomSheet(private val controller: MangaDetailsController) :
         } else {
             setMiddleTrackView(binding.trackSearchRecycler.id)
             binding.searchEmptyView.hide()
-            if (results.size == 1 && searchingItem?.track == null) {
+            if (results.size == 1 && currentTrack == null && (sourceId == null || sourceMatch != null)) {
                 trackItem(0)
             }
         }
