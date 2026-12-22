@@ -20,6 +20,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added an experimental high quality renderer for the reader (Settings > Advanced > Use high quality renderer), from Mihon: sharper page scaling, page turn animations, dual page view, display cutout handling and custom shaders, set in a new tab of the reader settings sheet; devices that can't run it keep the standard reader
 
 ### Changes
+- Going back to an earlier version now keeps the library working, instead of crashing on launch because the database is newer; this works for going back to this version or later, not to 1.9.1 and earlier
 - Sped up loading the library, the reading history and the Recents tab on large libraries
 - Library updates now skip the rest of a source's entries after three in a row fail because the source can't be reached, instead of waiting for each one to time out; the skipped entries are listed with the update errors
 - Extension repos now remember the full address of their index, which the repo list shows and copies on long press; a repo that moves its index is followed automatically instead of leaving the extension list empty
