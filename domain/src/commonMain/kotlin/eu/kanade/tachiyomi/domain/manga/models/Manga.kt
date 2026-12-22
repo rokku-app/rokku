@@ -197,6 +197,10 @@ interface Manga : SManga {
         get() = chapter_flags and CHAPTER_DISPLAY_MASK
         set(mode) = setChapterFlags(mode, CHAPTER_DISPLAY_MASK)
 
+    var showChapterThumbnails: Boolean
+        get() = chapter_flags and CHAPTER_THUMBNAIL_MASK != 0
+        set(show) = setChapterFlags(if (show) CHAPTER_THUMBNAIL_MASK else 0, CHAPTER_THUMBNAIL_MASK)
+
     var readFilter: Int
         get() = chapter_flags and CHAPTER_READ_MASK
         set(filter) = setChapterFlags(filter, CHAPTER_READ_MASK)
@@ -273,6 +277,9 @@ interface Manga : SManga {
         const val CHAPTER_DISPLAY_NAME = 0x00000000
         const val CHAPTER_DISPLAY_NUMBER = 0x00100000
         const val CHAPTER_DISPLAY_MASK = 0x00100000
+
+        // Same bit as Mihon, which backups share
+        const val CHAPTER_THUMBNAIL_MASK = 0x00200000
 
         const val TYPE_MANGA = 1
         const val TYPE_MANHWA = 2

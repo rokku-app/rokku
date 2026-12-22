@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.util.chapter
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.icu.text.CompactDecimalFormat
+import android.text.format.DateUtils
 import android.widget.TextView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -13,7 +15,9 @@ import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.hideChapterTitle
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.domain.manga.models.Manga
+import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.ui.manga.chapter.ChapterItem
+import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.contextCompatColor
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.dpToPxEnd
@@ -25,6 +29,9 @@ import yokai.i18n.MR
 import yokai.util.lang.getString
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class ChapterUtil {
     companion object {
@@ -122,6 +129,7 @@ class ChapterUtil {
         private val seasonRegex = Regex("""(Season |S)([0-9]+)?""")
 
         fun getGroupNumber(chapter: Chapter): Int? {
+            chapter.volume?.toDoubleOrNull()?.let { return it.toInt() }
             val groups = volumeRegex.find(chapter.name)?.groups
             if (groups != null) return groups[2]?.value?.toIntOrNull()
             val seasonGroups = seasonRegex.find(chapter.name)?.groups
@@ -130,6 +138,7 @@ class ChapterUtil {
         }
 
         private fun getVolumeNumber(chapter: Chapter): Int? {
+            chapter.volume?.toDoubleOrNull()?.let { return it.toInt() }
             val groups = volumeRegex.find(chapter.name)?.groups
             if (groups != null) return groups[2]?.value?.toIntOrNull()
             return null
@@ -182,13 +191,51 @@ class ChapterUtil {
         }
 
         fun Chapter.preferredChapterName(context: Context, manga: Manga, preferences: PreferencesHelper): String {
-            return if (manga.hideChapterTitle(preferences) && isRecognizedNumber) {
+            val title = if (manga.hideChapterTitle(preferences) && isRecognizedNumber) {
                 val number = formatChapterNumber(chapter_number.toDouble())
                 context.getString(MR.strings.chapter_, number)
             } else {
                 name
             }
+            return if (needsUnlocking() && !title.startsWith(LOCK)) "$LOCK $title" else title
         }
+
+        private const val LOCK = "🔒"
+
+        fun SChapter.needsUnlocking(now: Instant = Clock.System.now()): Boolean = when (val access = contentAccess) {
+            SChapter.ContentAccess.Open, SChapter.ContentAccess.Unlocked -> false
+            SChapter.ContentAccess.Locked -> true
+            is SChapter.ContentAccess.Scheduled -> access.unlockAt > now
+        }
+
+        /** What the source tells about the chapter besides its name, date and group. */
+        fun sourceDetails(context: Context, chapter: Chapter, sourceLang: String?): String {
+            val access = chapter.contentAccess
+            val facts = listOfNotNull(
+                if (access is SChapter.ContentAccess.Scheduled && chapter.needsUnlocking()) {
+                    val time = DateUtils.formatDateTime(
+                        context,
+                        access.unlockAt.toEpochMilliseconds(),
+                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+                    )
+                    context.getString(MR.strings.chapter_unlocks_, time)
+                } else {
+                    null
+                },
+                chapter.volume?.let { context.getString(MR.strings.chapter_volume_, it) },
+                chapter.language?.takeIf { it != sourceLang?.lowercase() }?.let(LocaleHelper::getLocalizedDisplayName),
+                chapter.stats.views?.let { context.getString(MR.plurals.views_, it.toQuantity(), formatCount(it)) },
+                chapter.stats.likes?.let { context.getString(MR.plurals.likes_, it.toQuantity(), formatCount(it)) },
+            )
+            // Lines break between facts, not inside one
+            val line = facts.joinToString(" • ") { it.replace(' ', '\u00A0') }.ifEmpty { null }
+            return listOfNotNull(line, chapter.note).joinToString("\n")
+        }
+
+        private fun Long.toQuantity() = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+        private fun formatCount(count: Long): String =
+            CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT).format(count)
 
         @Composable
         fun Chapter.preferredChapterName(manga: Manga): String {

@@ -22,6 +22,10 @@ class MangaKeyer : Keyer<Manga> {
     }
 }
 
+class ChapterThumbnailKeyer : Keyer<ChapterThumbnailImage> {
+    override fun key(data: ChapterThumbnailImage, options: Options): String = data.url
+}
+
 class MangaCoverKeyer(private val coverCache: CoverCache = Injekt.get()) : Keyer<MangaCover> {
     override fun key(data: MangaCover, options: Options): String {
         val key = when {

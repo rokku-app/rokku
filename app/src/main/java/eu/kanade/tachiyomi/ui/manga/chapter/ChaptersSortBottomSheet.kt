@@ -9,6 +9,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import eu.kanade.tachiyomi.data.database.models.hideChapterTitle
+import eu.kanade.tachiyomi.data.database.models.showChapterThumbnails
 import eu.kanade.tachiyomi.databinding.ChapterSortBottomSheetBinding
 import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
@@ -141,6 +142,10 @@ class ChaptersSortBottomSheet(controller: MangaDetailsController) :
         }
         setHideTitleListener()
 
+        binding.showThumbnails.isVisible = presenter.hasChapterThumbnails()
+        binding.showThumbnails.isChecked = presenter.manga.showChapterThumbnails(presenter.preferences)
+        setShowThumbnailsListener()
+
         binding.chapterFilterLayout.setAsDefaultFilter.setOnClickListener {
             presenter.setGlobalChapterFilters(
                 binding.chapterFilterLayout.showUnread.state,
@@ -158,6 +163,9 @@ class ChaptersSortBottomSheet(controller: MangaDetailsController) :
             binding.hideTitles.setOnCheckedChangeListener { _, _ -> }
             binding.hideTitles.isChecked = presenter.manga.hideChapterTitle(presenter.preferences)
             setHideTitleListener()
+            binding.showThumbnails.setOnCheckedChangeListener(null)
+            binding.showThumbnails.isChecked = presenter.manga.showChapterThumbnails(presenter.preferences)
+            setShowThumbnailsListener()
             binding.chapterFilterLayout.setAsDefaultFilter.isInvisible = true
             binding.chapterFilterLayout.resetAsDefaultFilter.isInvisible = true
         }
@@ -207,6 +215,13 @@ class ChaptersSortBottomSheet(controller: MangaDetailsController) :
     private fun setHideTitleListener() {
         binding.hideTitles.setOnCheckedChangeListener { _, isChecked ->
             presenter.hideTitle(isChecked)
+            checkIfFilterMatchesDefault(binding.chapterFilterLayout.root)
+        }
+    }
+
+    private fun setShowThumbnailsListener() {
+        binding.showThumbnails.setOnCheckedChangeListener { _, isChecked ->
+            presenter.showThumbnails(isChecked)
             checkIfFilterMatchesDefault(binding.chapterFilterLayout.root)
         }
     }

@@ -128,6 +128,18 @@
         <item quantity="other">%d languages</item>
     </plurals>
 
+    <!-- %1$s: shortened number, such as 12K -->
+    <plurals name="views_">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+
+    <!-- %1$s: shortened number, such as 12K -->
+    <plurals name="likes_">
+        <item quantity="one">%1$s like</item>
+        <item quantity="other">%1$s likes</item>
+    </plurals>
+
     <plurals name="after_minutes">
         <item quantity="one">After %1$s minute</item>
         <item quantity="other">After %1$s minutes</item>

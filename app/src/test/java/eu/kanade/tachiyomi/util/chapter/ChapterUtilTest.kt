@@ -2,16 +2,20 @@ package eu.kanade.tachiyomi.util.chapter
 
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.ChapterImpl
+import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.getGroupNumber
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.getScanlatorString
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.getScanlators
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.hasMultipleSeasons
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.hasMultipleVolumes
+import eu.kanade.tachiyomi.util.chapter.ChapterUtil.Companion.needsUnlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class ChapterUtilTest {
 
@@ -113,5 +117,22 @@ class ChapterUtilTest {
         val result = getScanlatorString(setOf("GroupB", "GroupA"))
 
         assertEquals("GroupA [.] GroupB", result)
+    }
+
+    @Test
+    fun `volume given by the source is used over the one in the name`() {
+        assertEquals(4, getGroupNumber(chapter("Vol.3 Chapter 10").apply { volume = "4" }))
+        assertTrue(hasMultipleVolumes(listOf(chapter("1").apply { volume = "1" }, chapter("2").apply { volume = "2" })))
+    }
+
+    @Test
+    fun `scheduled chapter stops needing unlocking once its time comes`() {
+        val unlockAt = Instant.fromEpochMilliseconds(1_800_000_000_000)
+        val chapter = chapter("1").apply { contentAccess = SChapter.ContentAccess.Scheduled(unlockAt) }
+
+        assertTrue(chapter.needsUnlocking(unlockAt - 1.seconds))
+        assertFalse(chapter.needsUnlocking(unlockAt))
+        assertTrue(chapter.apply { contentAccess = SChapter.ContentAccess.Locked }.needsUnlocking(unlockAt))
+        assertFalse(chapter.apply { contentAccess = SChapter.ContentAccess.Unlocked }.needsUnlocking(unlockAt))
     }
 }

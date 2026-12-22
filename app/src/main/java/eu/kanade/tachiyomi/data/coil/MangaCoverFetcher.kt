@@ -43,8 +43,8 @@ class MangaCoverFetcher(
     private val options: Options,
     private val callFactoryLazy: Lazy<Call.Factory>,
     private val diskCacheKeyLazy: Lazy<String>,
-    private val coverFileLazy: Lazy<File?>,
-    private val customCoverFileLazy: Lazy<File>,
+    private val coverFileLazy: Lazy<File?> = lazy { null },
+    private val customCoverFileLazy: Lazy<File?> = lazy { null },
     private val imageLoader: ImageLoader,
 ) : Fetcher {
 
@@ -63,7 +63,7 @@ class MangaCoverFetcher(
     private suspend fun fetchInternal(): FetchResult {
         if (options.useCustomCover) {
             val customCoverFile = customCoverFileLazy.value
-            if (customCoverFile.exists()) {
+            if (customCoverFile?.exists() == true) {
                 setRatioAndColorsInScope(mangaId, url, isInLibrary, UniFile.fromFile(customCoverFile))
                 return fileLoader(customCoverFile)
             }
@@ -390,6 +390,26 @@ class MangaCoverFetcher(
         }
     }
 
+    class ChapterThumbnailFactory(
+        private val callFactoryLazy: Lazy<Call.Factory>,
+    ) : Fetcher.Factory<ChapterThumbnailImage> {
+
+        private val sourceManager: SourceManager by injectLazy()
+
+        override fun create(data: ChapterThumbnailImage, options: Options, imageLoader: ImageLoader): Fetcher {
+            return MangaCoverFetcher(
+                mangaId = null,
+                url = data.url,
+                isInLibrary = false,
+                sourceLazy = lazy { sourceManager.get(data.sourceId) as? HttpSource },
+                options = options,
+                callFactoryLazy = callFactoryLazy,
+                diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
+                imageLoader = imageLoader,
+            )
+        }
+    }
+
     private enum class Type {
         File,
         URL,
@@ -401,3 +421,5 @@ class MangaCoverFetcher(
         private val CACHE_CONTROL_NO_NETWORK_NO_CACHE = CacheControl.Builder().noCache().onlyIfCached().build()
     }
 }
+
+data class ChapterThumbnailImage(val sourceId: Long, val url: String)

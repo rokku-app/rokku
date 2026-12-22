@@ -50,6 +50,22 @@
         android:layout_height="match_parent"
         android:background="@drawable/transparent_item_selector">
 
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/chapter_thumbnail"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.ExtraSmall"
+            tools:src="@mipmap/ic_launcher" />
+
         <TextView
             android:id="@+id/chapter_title"
             style="?textAppearanceBodyMedium"
@@ -61,8 +77,9 @@
             android:maxLines="2"
             app:layout_constraintBottom_toTopOf="@id/chapter_scanlator"
             app:layout_constraintEnd_toStartOf="@id/download_button"
-            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintStart_toEndOf="@id/chapter_thumbnail"
             app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_chainStyle="packed"
             tools:text="Chapter 123 - The Real One" />
 
         <TextView
@@ -71,14 +88,30 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
-            android:layout_marginBottom="12dp"
             android:ellipsize="end"
             android:maxLines="1"
+            app:layout_constraintBottom_toTopOf="@id/chapter_details"
+            app:layout_constraintEnd_toStartOf="@id/download_button"
+            app:layout_constraintStart_toEndOf="@id/chapter_thumbnail"
+            app:layout_constraintTop_toBottomOf="@+id/chapter_title"
+            app:layout_goneMarginBottom="12dp"
+            tools:text="3 days ago • On page 45 • Scanlator" />
+
+        <TextView
+            android:id="@+id/chapter_details"
+            style="?textAppearanceBodySmall"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginBottom="12dp"
+            android:ellipsize="end"
+            android:maxLines="5"
+            android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toStartOf="@id/download_button"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/chapter_title"
-            tools:text="3 days ago • On page 45 • Scanlator" />
+            app:layout_constraintStart_toEndOf="@id/chapter_thumbnail"
+            app:layout_constraintTop_toBottomOf="@id/chapter_scanlator"
+            tools:text="Volume 2 • 12K views • 340 likes" />
 
         <include
             layout="@layout/download_button"

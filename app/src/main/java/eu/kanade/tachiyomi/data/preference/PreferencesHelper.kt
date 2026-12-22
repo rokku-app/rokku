@@ -521,6 +521,8 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
 
     fun hideChapterTitlesByDefault() = preferenceStore.getBoolean(Keys.hideChapterTitles, false)
 
+    fun showChapterThumbnailsByDefault() = preferenceStore.getBoolean(Keys.showChapterThumbnails, false)
+
     fun chaptersDescAsDefault() = preferenceStore.getBoolean(Keys.chaptersDescAsDefault, true)
 
     fun sortChapterByAscendingOrDescending() = preferenceStore.getInt(

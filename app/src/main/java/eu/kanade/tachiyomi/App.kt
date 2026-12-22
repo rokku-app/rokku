@@ -42,6 +42,7 @@ import eu.kanade.tachiyomi.appwidget.TachiyomiWidgetManager
 import eu.kanade.tachiyomi.core.preference.Preference
 import eu.kanade.tachiyomi.core.preference.PreferenceStore
 import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
+import eu.kanade.tachiyomi.data.coil.ChapterThumbnailKeyer
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher
 import eu.kanade.tachiyomi.data.coil.MangaCoverKeyer
 import eu.kanade.tachiyomi.data.coil.MangaKeyer
@@ -325,9 +326,11 @@ open class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.F
                 add(BufferedSourceFetcher.Factory())
                 add(MangaCoverFetcher.MangaFactory(callFactoryLazy))
                 add(MangaCoverFetcher.MangaCoverFactory(callFactoryLazy))
+                add(MangaCoverFetcher.ChapterThumbnailFactory(callFactoryLazy))
                 // Keyer
                 add(MangaKeyer())
                 add(MangaCoverKeyer())
+                add(ChapterThumbnailKeyer())
             }
 
             memoryCache(

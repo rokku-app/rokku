@@ -41,6 +41,8 @@ fun Manga.bookmarkedFilter(preferences: PreferencesHelper): Int =
     if (usesLocalFilter) bookmarkedFilter else preferences.filterChapterByBookmarked().get()
 fun Manga.hideChapterTitle(preferences: PreferencesHelper): Boolean =
     if (usesLocalFilter) hideChapterTitles else preferences.hideChapterTitlesByDefault().get()
+fun Manga.showChapterThumbnails(preferences: PreferencesHelper): Boolean =
+    if (usesLocalFilter) showChapterThumbnails else preferences.showChapterThumbnailsByDefault().get()
 
 fun Manga.seriesType(context: Context, sourceManager: SourceManager? = null): String {
     return context.getString(

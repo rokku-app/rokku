@@ -11,8 +11,16 @@ import androidx.core.animation.doOnStart
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.TextViewCompat
+import coil3.dispose
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.materialkolor.hct.Hct
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
+import eu.kanade.tachiyomi.data.coil.CoverViewTarget
+import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.database.models.showChapterThumbnails
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.databinding.ChaptersItemBinding
 import eu.kanade.tachiyomi.domain.manga.models.Manga
@@ -24,8 +32,10 @@ import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.getResourceColor
 import eu.kanade.tachiyomi.util.system.isInNightMode
 import eu.kanade.tachiyomi.util.view.makeContainerShape
+import yokai.domain.manga.models.cover
 import yokai.i18n.MR
 import yokai.util.lang.getString
+import kotlin.math.roundToInt
 import android.R as AR
 
 class ChapterHolder(
@@ -92,6 +102,12 @@ class ChapterHolder(
         )
         binding.chapterScanlator.text = statuses.joinToString(" • ")
 
+        val details = ChapterUtil.sourceDetails(itemView.context, chapter, adapter.presenter.source.lang)
+        binding.chapterDetails.isVisible = details.isNotEmpty()
+        binding.chapterDetails.text = details
+        binding.chapterDetails.setTextColor(binding.chapterScanlator.textColors)
+        bindThumbnail(chapter, manga)
+
         val status = when {
             adapter.isSelected(flexibleAdapterPosition) -> Download.State.CHECKED
             else -> item.status
@@ -102,6 +118,29 @@ class ChapterHolder(
         if (flexibleAdapterPosition == 1) {
             if (!adapter.hasShownSwipeTut.get()) showSlideAnimation()
         }
+    }
+
+    private fun bindThumbnail(chapter: Chapter, manga: Manga) = with(binding.chapterThumbnail) {
+        val ratio = adapter.thumbnailRatio?.takeIf { manga.showChapterThumbnails(adapter.preferences) }
+        isVisible = ratio != null
+        if (ratio == null) {
+            dispose()
+            setImageDrawable(null)
+            return@with
+        }
+        val imageHeight = 60.dpToPx
+        val imageWidth = (imageHeight * ratio).roundToInt()
+        updateLayoutParams { width = imageWidth }
+        val image = chapter.thumbnail?.let { ChapterThumbnailImage(manga.source, it.url) } ?: manga.cover()
+        context.imageLoader.enqueue(
+            ImageRequest.Builder(context)
+                .data(image)
+                .target(CoverViewTarget(this))
+                .size(imageWidth, imageHeight)
+                // CoverViewTarget never starts the fade, which leaves an image that isn't cached yet invisible
+                .crossfade(false)
+                .build(),
+        )
     }
 
     private fun showSlideAnimation() {

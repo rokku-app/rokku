@@ -35,6 +35,10 @@ class MangaDetailsAdapter(
     var items: List<ChapterItem> = emptyList()
         private set
 
+    /** Shared by every row so the titles line up, null when no chapter has a thumbnail. */
+    var thumbnailRatio: Double? = null
+        private set
+
     val delegate: MangaDetailsInterface = controller
     val presenter = controller.presenter
 
@@ -46,6 +50,8 @@ class MangaDetailsAdapter(
 
     fun setChapters(items: List<ChapterItem>?) {
         this.items = items ?: emptyList()
+        val ratios = this.items.mapNotNull { it.thumbnail?.aspectRatio }.sorted()
+        thumbnailRatio = ratios.getOrNull(ratios.size / 2)
         performFilter()
     }
 

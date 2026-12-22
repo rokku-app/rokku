@@ -20,10 +20,12 @@ import eu.kanade.tachiyomi.data.database.models.bookmarkedFilter
 import eu.kanade.tachiyomi.data.database.models.chapterOrder
 import eu.kanade.tachiyomi.data.database.models.create
 import eu.kanade.tachiyomi.data.database.models.downloadedFilter
+import eu.kanade.tachiyomi.data.database.models.hideChapterTitle
 import eu.kanade.tachiyomi.data.database.models.prepareCoverUpdate
 import eu.kanade.tachiyomi.data.database.models.readFilter
 import eu.kanade.tachiyomi.data.database.models.removeCover
 import eu.kanade.tachiyomi.data.database.models.setCustomListsSet
+import eu.kanade.tachiyomi.data.database.models.showChapterThumbnails
 import eu.kanade.tachiyomi.data.database.models.sortDescending
 import eu.kanade.tachiyomi.data.database.models.updateCoverLastModified
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -875,7 +877,8 @@ class MangaDetailsPresenter(
             manga.readFilter == preferences.filterChapterByRead().get() &&
                 manga.downloadedFilter == preferences.filterChapterByDownloaded().get() &&
                 manga.bookmarkedFilter == preferences.filterChapterByBookmarked().get() &&
-                manga.hideChapterTitles == preferences.hideChapterTitlesByDefault().get()
+                manga.hideChapterTitles == preferences.hideChapterTitlesByDefault().get() &&
+                manga.showChapterThumbnails == preferences.showChapterThumbnailsByDefault().get()
             ) || !manga.usesLocalFilter
     }
 
@@ -907,6 +910,7 @@ class MangaDetailsPresenter(
             TriStateCheckBox.State.IGNORE -> Manga.CHAPTER_SHOW_NOT_BOOKMARKED
             else -> Manga.SHOW_ALL
         }
+        manga.showChapterThumbnails = manga.showChapterThumbnails(preferences)
         manga.setFilterToLocal()
         if (mangaFilterMatchesDefault()) {
             manga.setFilterToGlobal()
@@ -920,6 +924,7 @@ class MangaDetailsPresenter(
      */
     fun hideTitle(hide: Boolean) {
         manga.displayMode = if (hide) Manga.CHAPTER_DISPLAY_NUMBER else Manga.CHAPTER_DISPLAY_NAME
+        manga.showChapterThumbnails = manga.showChapterThumbnails(preferences)
         manga.setFilterToLocal()
         presenterScope.launchNonCancellableIO {
             updateManga.await(MangaUpdate(manga.id!!, chapterFlags = manga.chapter_flags))
@@ -928,6 +933,24 @@ class MangaDetailsPresenter(
             manga.setFilterToGlobal()
         }
         view?.refreshAdapter()
+    }
+
+    fun hasChapterThumbnails(): Boolean = allChapters.any { it.thumbnail != null }
+
+    fun showThumbnails(show: Boolean) {
+        if (!manga.usesLocalFilter) {
+            manga.readFilter = manga.readFilter(preferences)
+            manga.downloadedFilter = manga.downloadedFilter(preferences)
+            manga.bookmarkedFilter = manga.bookmarkedFilter(preferences)
+            manga.displayMode =
+                if (manga.hideChapterTitle(preferences)) Manga.CHAPTER_DISPLAY_NUMBER else Manga.CHAPTER_DISPLAY_NAME
+        }
+        manga.showChapterThumbnails = show
+        manga.setFilterToLocal()
+        if (mangaFilterMatchesDefault()) {
+            manga.setFilterToGlobal()
+        }
+        presenterScope.launchNonCancellableIO { asyncUpdateMangaAndChapters() }
     }
 
     fun resetFilterToDefault() {
@@ -962,6 +985,7 @@ class MangaDetailsPresenter(
             },
         )
         preferences.hideChapterTitlesByDefault().set(manga.hideChapterTitles)
+        preferences.showChapterThumbnailsByDefault().set(manga.showChapterThumbnails)
         manga.setFilterToGlobal()
         presenterScope.launchNonCancellableIO { asyncUpdateMangaAndChapters() }
     }

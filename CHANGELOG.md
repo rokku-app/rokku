@@ -20,6 +20,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added preferred scanlator groups to the chapter filter sheet: rank a manga's groups and automatic downloads get only one version of each chapter, from the highest ranked group that has it, falling back to another group instead of skipping the chapter
 - Added "Chapters with no group listed" to the scanlator group filter and the preferred groups, so chapters without a group can be hidden or ranked like any other group
 - Added an experimental high quality renderer for the reader (Settings > Advanced > Use high quality renderer), from Mihon: sharper page scaling, page turn animations, dual page view, display cutout handling and custom shaders, set in a new tab of the reader settings sheet; devices that can't run it keep the standard reader
+- Added more chapter details to the chapter list, for sources that provide them: a lock on chapters that have to be unlocked on the source, when they unlock, volume, language, views, likes and notes
+- Added chapter thumbnails to the chapter list, for sources that provide them; turn them on with "Show chapter thumbnails" in the chapter filter sheet
 
 ### Changes
 - Going back to an earlier version now keeps the library working, instead of crashing on launch because the database is newer; this works for going back to this version or later, not to 1.9.1 and earlier
