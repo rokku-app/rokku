@@ -17,4 +17,5 @@ data class ChapterUpdate(
     val dateFetch: Long? = null,
     val dateUpload: Long? = null,
     val memo: JsonObject? = null,
+    val details: ChapterDetails? = null,
 )

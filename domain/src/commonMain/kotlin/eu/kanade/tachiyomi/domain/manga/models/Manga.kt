@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.domain.manga.models
 
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.safeMemo
+import yokai.domain.manga.models.MangaDetails
 import yokai.domain.manga.models.MangaUpdate
 import java.util.Locale
 
@@ -39,6 +40,9 @@ interface Manga : SManga {
 
     /** Epoch milliseconds of the next expected release, 0 while unknown. */
     var next_update: Long
+
+    /** Null until loaded, since most screens don't need them. An update leaves the stored ones alone while null. */
+    var details: MangaDetails?
 
     @Deprecated("Use ogTitle directly instead", ReplaceWith("ogTitle"))
     val originalTitle: String
@@ -85,6 +89,8 @@ interface Manga : SManga {
         update_strategy = other.update_strategy
 
         memo = other.safeMemo()
+
+        details = if (other is Manga) other.details ?: details else MangaDetails.of(other)
 
         if (!initialized) {
             initialized = other.initialized
@@ -228,6 +234,7 @@ interface Manga : SManga {
             dateAdded = date_added,
             updateStrategy = update_strategy,
             memo = memo,
+            details = details,
         )
     }
 

@@ -108,6 +108,8 @@ class MangaBackupRestorer(
                 if (dbManga.memo.isEmpty()) {
                     manga.memo = backupMemo
                 }
+                // The next refresh brings them, and the description kept from the db may already spell them out
+                manga.details = null
                 updateManga.await(manga.toMangaUpdate())
                 // Fetch rest of manga information
                 restoreExistingManga(

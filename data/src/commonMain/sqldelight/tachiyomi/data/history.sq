@@ -210,7 +210,16 @@ JOIN (
         NULL AS pages_left,
         NULL AS chapter_number,
         NULL AS source_order,
-        NULL AS memo
+        NULL AS memo,
+        NULL AS volume,
+        NULL AS language,
+        NULL AS content_access,
+        NULL AS unlock_at,
+        NULL AS note,
+        NULL AS thumbnail_url,
+        NULL AS thumbnail_ratio,
+        NULL AS views,
+        NULL AS likes
 ) AS C
 WHERE favorite = 1
 AND lower(title) LIKE '%' || :search || '%'

@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.serialization.json.JsonObject
 import uy.kohesive.injekt.injectLazy
+import yokai.domain.manga.models.MangaDetails
 import kotlin.jvm.Transient
 
 open class MangaImpl(
@@ -97,6 +98,71 @@ open class MangaImpl(
     override var fetch_interval: Int = 0
 
     override var next_update: Long = 0L
+
+    override var details: MangaDetails? = null
+
+    private val detailsOrEmpty: MangaDetails
+        get() = details ?: MangaDetails.EMPTY
+
+    override var altTitles: List<String>
+        get() = detailsOrEmpty.altTitles
+        set(value) {
+            details = detailsOrEmpty.copy(altTitles = value)
+        }
+
+    override var language: String?
+        get() = detailsOrEmpty.language
+        set(value) {
+            details = detailsOrEmpty.copy(language = value)
+        }
+
+    override var originalLanguage: String?
+        get() = detailsOrEmpty.originalLanguage
+        set(value) {
+            details = detailsOrEmpty.copy(originalLanguage = value)
+        }
+
+    override var contentRating: SManga.ContentRating?
+        get() = detailsOrEmpty.contentRating
+        set(value) {
+            details = detailsOrEmpty.copy(contentRating = value)
+        }
+
+    override var rating: SManga.Rating?
+        get() = detailsOrEmpty.rating
+        set(value) {
+            details = detailsOrEmpty.copy(rating = value)
+        }
+
+    override var externalLinks: List<SManga.ExternalLink>
+        get() = detailsOrEmpty.externalLinks
+        set(value) {
+            details = detailsOrEmpty.copy(externalLinks = value)
+        }
+
+    override var extraInfo: List<SManga.ExtraInfo>
+        get() = detailsOrEmpty.extraInfo
+        set(value) {
+            details = detailsOrEmpty.copy(extraInfo = value)
+        }
+
+    override var trackers: Map<SManga.Tracker, String>
+        get() = detailsOrEmpty.trackers
+        set(value) {
+            details = detailsOrEmpty.copy(trackers = value)
+        }
+
+    override var stats: SManga.Stats
+        get() = detailsOrEmpty.stats
+        set(value) {
+            details = detailsOrEmpty.copy(stats = value)
+        }
+
+    override var readingMode: SManga.ReadingMode?
+        get() = detailsOrEmpty.readingMode
+        set(value) {
+            details = detailsOrEmpty.copy(readingMode = value)
+        }
 
     override fun copyFrom(other: SManga) {
         val remoteTitle = try {

@@ -9,6 +9,15 @@ interface SManga : Serializable {
 
     var title: String
 
+    /**
+     * Other titles the manga is known by, such as official translations and romanizations.
+     *
+     * @since tachiyomix 1.7
+     */
+    var altTitles: List<String>
+        get() = emptyList()
+        set(_) {}
+
     var thumbnail_url: String?
 
     var artist: String?
@@ -16,6 +25,42 @@ interface SManga : Serializable {
     var author: String?
 
     var status: Int
+
+    /**
+     * Main language of the manga as an IETF BCP 47 tag, `null` to go by the source's language.
+     *
+     * @since tachiyomix 1.7
+     */
+    var language: String?
+        get() = null
+        set(_) {}
+
+    /**
+     * Language the manga was first published in as an IETF BCP 47 tag, `null` if unknown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var originalLanguage: String?
+        get() = null
+        set(_) {}
+
+    /**
+     * Age-based content rating, `null` if unknown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var contentRating: ContentRating?
+        get() = null
+        set(_) {}
+
+    /**
+     * Rating readers gave the manga on the source, `null` if there is none.
+     *
+     * @since tachiyomix 1.7
+     */
+    var rating: Rating?
+        get() = null
+        set(_) {}
 
     var description: String?
 
@@ -31,6 +76,51 @@ interface SManga : Serializable {
         set(value) {
             genre = value.joinToString().ifEmpty { null }
         }
+
+    /**
+     * Links to other sites about the manga.
+     *
+     * @since tachiyomix 1.7
+     */
+    var externalLinks: List<ExternalLink>
+        get() = emptyList()
+        set(_) {}
+
+    /**
+     * Labelled information that has no property of its own.
+     *
+     * @since tachiyomix 1.7
+     */
+    var extraInfo: List<ExtraInfo>
+        get() = emptyList()
+        set(_) {}
+
+    /**
+     * Ids of the manga on the trackers the source knows them for.
+     *
+     * @since tachiyomix 1.7
+     */
+    var trackers: Map<Tracker, String>
+        get() = emptyMap()
+        set(_) {}
+
+    /**
+     * Counts for the whole manga.
+     *
+     * @since tachiyomix 1.7
+     */
+    var stats: Stats
+        get() = Stats()
+        set(_) {}
+
+    /**
+     * Reading mode the source suggests, `null` if it doesn't know.
+     *
+     * @since tachiyomix 1.7
+     */
+    var readingMode: ReadingMode?
+        get() = null
+        set(_) {}
 
     var update_strategy: UpdateStrategy
 
@@ -61,6 +151,91 @@ interface SManga : Serializable {
         it.update_strategy = update_strategy
         it.initialized = initialized
         it.memo = safeMemo()
+        it.altTitles = altTitles
+        it.language = language
+        it.originalLanguage = originalLanguage
+        it.contentRating = contentRating
+        it.rating = rating
+        it.externalLinks = externalLinks
+        it.extraInfo = extraInfo
+        it.trackers = trackers
+        it.stats = stats
+        it.readingMode = readingMode
+    }
+
+    /**
+     * @property score Percentile score, from 0 to 100.
+     * @property votes Number of ratings behind [score], `null` if unknown.
+     * @since tachiyomix 1.7
+     */
+    data class Rating(
+        val score: Int,
+        val votes: Int? = null,
+    ) : Serializable
+
+    /**
+     * @property label What the link is, shown as given.
+     * @property url Absolute URL of the link.
+     * @property language Language of the linked site as an IETF BCP 47 tag, `null` if unknown.
+     * @since tachiyomix 1.7
+     */
+    @kotlinx.serialization.Serializable
+    data class ExternalLink(
+        val label: String,
+        val url: String,
+        val language: String? = null,
+    ) : Serializable
+
+    /**
+     * @property label What the value is, shown as given.
+     * @property value Value of the entry, shown as given.
+     * @since tachiyomix 1.7
+     */
+    @kotlinx.serialization.Serializable
+    data class ExtraInfo(
+        val label: String,
+        val value: String,
+    ) : Serializable
+
+    /**
+     * Counts for a manga on the source, each `null` if the source doesn't provide it.
+     *
+     * @since tachiyomix 1.7
+     */
+    data class Stats(
+        val views: Long? = null,
+        val likes: Long? = null,
+        val followers: Long? = null,
+    ) : Serializable
+
+    /**
+     * Trackers a source can give the manga's id for in [SManga.trackers].
+     *
+     * @since tachiyomix 1.7
+     */
+    enum class Tracker {
+        AniList,
+        Bangumi,
+        Comick,
+        Hikka,
+        Kitsu,
+        MangaBaka,
+        MangaUpdates,
+        MyAnimeList,
+        Shikimori,
+        AnimePlanet,
+        NovelUpdates,
+    }
+
+    /**
+     * @since tachiyomix 1.7
+     */
+    enum class ReadingMode {
+        RightToLeft,
+        LeftToRight,
+
+        /** One continuous vertical strip, as in most webtoons. */
+        LongStrip,
     }
 
     /**

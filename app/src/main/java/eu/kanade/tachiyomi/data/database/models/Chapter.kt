@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.database.models
 
 import eu.kanade.tachiyomi.source.model.SChapter
 import yokai.data.memoAdapter
+import yokai.domain.chapter.models.ChapterDetails
 import yokai.domain.chapter.models.ChapterUpdate
 import java.io.Serializable
 
@@ -25,6 +26,15 @@ interface Chapter : SChapter, Serializable {
 
     val isRecognizedNumber: Boolean
         get() = chapter_number >= 0f
+
+    fun setDetails(details: ChapterDetails) {
+        volume = details.volume
+        language = details.language
+        contentAccess = details.contentAccess
+        note = details.note
+        thumbnail = details.thumbnail
+        stats = details.stats
+    }
 
     fun toProgressUpdate() =
         ChapterUpdate(
@@ -64,6 +74,15 @@ interface Chapter : SChapter, Serializable {
             dateFetch: Long,
             dateUpload: Long,
             memo: String,
+            volume: String?,
+            language: String?,
+            contentAccess: Long,
+            unlockAt: Long?,
+            note: String?,
+            thumbnailUrl: String?,
+            thumbnailRatio: Double?,
+            views: Long?,
+            likes: Long?,
         ): Chapter = create().apply {
             this.id = id
             this.manga_id = mangaId
@@ -79,6 +98,19 @@ interface Chapter : SChapter, Serializable {
             this.date_fetch = dateFetch
             this.date_upload = dateUpload
             this.memo = memoAdapter.decode(memo)
+            setDetails(
+                ChapterDetails.of(
+                    volume = volume,
+                    language = language,
+                    contentAccess = contentAccess,
+                    unlockAt = unlockAt,
+                    note = note,
+                    thumbnailUrl = thumbnailUrl,
+                    thumbnailRatio = thumbnailRatio,
+                    views = views,
+                    likes = likes,
+                ),
+            )
         }
     }
 

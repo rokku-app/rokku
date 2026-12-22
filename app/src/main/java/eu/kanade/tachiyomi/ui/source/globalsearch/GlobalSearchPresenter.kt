@@ -422,6 +422,7 @@ open class GlobalSearchPresenter(
      * @return The initialized manga.
      */
     private suspend fun getMangaDetails(manga: Manga, source: Source): Manga {
+        getManga.loadDetails(manga)
         val networkManga = source.getMangaUpdate(
             manga.copy(),
             chapters = emptyList(),

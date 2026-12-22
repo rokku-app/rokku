@@ -15,6 +15,15 @@ CREATE TABLE chapters(
     date_fetch INTEGER NOT NULL,
     date_upload INTEGER NOT NULL,
     memo TEXT NOT NULL DEFAULT '{}',
+    volume TEXT,
+    language TEXT,
+    content_access INTEGER NOT NULL DEFAULT 0,
+    unlock_at INTEGER,
+    note TEXT,
+    thumbnail_url TEXT,
+    thumbnail_ratio REAL,
+    views INTEGER,
+    likes INTEGER,
     FOREIGN KEY(manga_id) REFERENCES mangas (_id)
     ON DELETE CASCADE
 );
@@ -124,13 +133,27 @@ UPDATE chapters SET
     memo = coalesce(:memo, memo)
 WHERE _id = :chapterId;
 
+-- Sets every column, so what the source no longer gives is cleared
+updateDetails:
+UPDATE chapters SET
+    volume = :volume,
+    language = :language,
+    content_access = :contentAccess,
+    unlock_at = :unlockAt,
+    note = :note,
+    thumbnail_url = :thumbnailUrl,
+    thumbnail_ratio = :thumbnailRatio,
+    views = :views,
+    likes = :likes
+WHERE _id = :chapterId;
+
 fixSourceOrder:
 UPDATE chapters SET source_order = :sourceOrder
 WHERE url = :url AND manga_id = :mangaId;
 
 insert:
-INSERT INTO chapters (manga_id, url, name, scanlator, read, bookmark, last_page_read, pages_left, chapter_number, source_order, date_fetch, date_upload, memo)
-VALUES (:mangaId, :url, :name, :scanlator, :read, :bookmark, :lastPageRead, :pagesLeft, :chapterNumber, :sourceOrder, :dateFetch, :dateUpload, :memo);
+INSERT INTO chapters (manga_id, url, name, scanlator, read, bookmark, last_page_read, pages_left, chapter_number, source_order, date_fetch, date_upload, memo, volume, language, content_access, unlock_at, note, thumbnail_url, thumbnail_ratio, views, likes)
+VALUES (:mangaId, :url, :name, :scanlator, :read, :bookmark, :lastPageRead, :pagesLeft, :chapterNumber, :sourceOrder, :dateFetch, :dateUpload, :memo, :volume, :language, :contentAccess, :unlockAt, :note, :thumbnailUrl, :thumbnailRatio, :views, :likes);
 
 selectLastInsertedRowId:
 SELECT last_insert_rowid();

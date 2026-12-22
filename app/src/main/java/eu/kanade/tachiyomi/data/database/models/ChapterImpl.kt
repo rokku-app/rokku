@@ -1,18 +1,12 @@
 package eu.kanade.tachiyomi.data.database.models
 
 import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.safeMemo
 import kotlinx.serialization.json.JsonObject
 import kotlin.jvm.Transient
 
 fun SChapter.toChapter(): ChapterImpl {
     return ChapterImpl().apply {
-        name = this@toChapter.name
-        url = this@toChapter.url
-        date_upload = this@toChapter.date_upload
-        chapter_number = this@toChapter.chapter_number
-        scanlator = this@toChapter.scanlator
-        memo = this@toChapter.safeMemo()
+        copyFrom(this@toChapter)
     }
 }
 
@@ -43,6 +37,18 @@ class ChapterImpl : Chapter {
     override var chapter_number: Float = 0f
 
     override var source_order: Int = 0
+
+    override var thumbnail: SChapter.Thumbnail? = null
+
+    override var volume: String? = null
+
+    override var language: String? = null
+
+    override var contentAccess: SChapter.ContentAccess = SChapter.ContentAccess.Open
+
+    override var note: String? = null
+
+    override var stats: SChapter.Stats = SChapter.Stats()
 
     @Transient
     override var memo: JsonObject = JsonObject(emptyMap())

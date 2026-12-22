@@ -366,6 +366,7 @@ open class BrowseSourcePresenter(
      */
     private suspend fun getMangaDetails(manga: Manga): Manga {
         try {
+            getManga.loadDetails(manga)
             val networkManga = source.getMangaUpdate(
                 manga.copy(),
                 chapters = emptyList(),

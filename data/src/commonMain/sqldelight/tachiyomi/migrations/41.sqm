@@ -1,0 +1,29 @@
+-- Details sources give from tachiyomix 1.7 on. Kept out of mangas because the library loads every column of it.
+CREATE TABLE manga_details(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    alt_titles TEXT NOT NULL,
+    language TEXT,
+    original_language TEXT,
+    content_rating INTEGER,
+    score INTEGER,
+    votes INTEGER,
+    reading_mode INTEGER,
+    external_links TEXT NOT NULL,
+    extra_info TEXT NOT NULL,
+    trackers TEXT NOT NULL,
+    views INTEGER,
+    likes INTEGER,
+    followers INTEGER,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+ALTER TABLE chapters ADD COLUMN volume TEXT;
+ALTER TABLE chapters ADD COLUMN language TEXT;
+ALTER TABLE chapters ADD COLUMN content_access INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE chapters ADD COLUMN unlock_at INTEGER;
+ALTER TABLE chapters ADD COLUMN note TEXT;
+ALTER TABLE chapters ADD COLUMN thumbnail_url TEXT;
+ALTER TABLE chapters ADD COLUMN thumbnail_ratio REAL;
+ALTER TABLE chapters ADD COLUMN views INTEGER;
+ALTER TABLE chapters ADD COLUMN likes INTEGER;

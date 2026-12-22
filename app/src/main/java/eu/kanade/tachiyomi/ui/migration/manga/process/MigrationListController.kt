@@ -284,6 +284,7 @@ class MigrationListController(bundle: Bundle? = null) :
 
                 if (result != null && result.thumbnail_url == null) {
                     try {
+                        getManga.loadDetails(result)
                         val newManga =
                             sourceManager.getOrStub(result.source).getMangaUpdate(
                                 manga = result,
@@ -397,6 +398,7 @@ class MigrationListController(bundle: Bundle? = null) :
             val result = CoroutineScope(migratingManga.manga.migrationJob).async {
                 val localManga = smartSearchEngine.networkToLocalManga(manga, source.id)
                 try {
+                    getManga.loadDetails(localManga)
                     val update = source.getMangaUpdate(
                         manga = localManga,
                         chapters = emptyList(),

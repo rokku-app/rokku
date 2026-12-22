@@ -91,6 +91,7 @@ import yokai.domain.category.interactor.GetCategories
 import yokai.domain.chapter.interactor.GetChapter
 import yokai.domain.libraryUpdateError.LibraryUpdateErrorRepository
 import yokai.domain.manga.interactor.GetLibraryManga
+import yokai.domain.manga.interactor.GetManga
 import yokai.domain.manga.interactor.InvalidateRelatedMangaCache
 import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.manga.models.MangaUpdate
@@ -127,6 +128,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
     private val mangaShortcutManager: MangaShortcutManager = Injekt.get()
     private val libraryUpdateErrorRepository: LibraryUpdateErrorRepository = Injekt.get()
     private val getLibraryManga: GetLibraryManga = Injekt.get()
+    private val getManga: GetManga = Injekt.get()
     private val updateManga: UpdateManga = Injekt.get()
     private val invalidateRelatedMangaCache: InvalidateRelatedMangaCache = Injekt.get()
     private val getTrack: GetTrack = Injekt.get()
@@ -302,6 +304,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                         )
                         ensureActive()
                         val networkManga = try {
+                            getManga.loadDetails(manga.manga)
                             source.getMangaUpdate(
                                 manga = manga.manga.copy(),
                                 chapters = emptyList(),
@@ -475,6 +478,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             val savedChapters = getChapter.awaitAll(manga.manga.id!!, false).sortedBy { it.source_order }
             // Details are always requested because extensions keep their own state in the manga's memo, which
             // has to be saved even when the user keeps the metadata as it is
+            getManga.loadDetails(manga.manga)
             val mangaUpdate = try {
                 source.getMangaUpdate(manga.manga.copy(), savedChapters, fetchDetails = true, fetchChapters = true)
             } catch (e: Exception) {
@@ -506,7 +510,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             }
 
             if (fetchedChapters.isNotEmpty()) {
-                val newChapters = syncChaptersWithSource(fetchedChapters, manga.manga, source)
+                val newChapters = syncChaptersWithSource(fetchedChapters, manga.manga, source, refreshCounts = false)
                 // A chapter the source re-released under a new url comes back already read when
                 // "mark duplicate read chapters as read" is on. Downloading it again and listing
                 // it as an update would undo the point of that setting.

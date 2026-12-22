@@ -62,6 +62,15 @@ data class MangaChapterHistory(
             dateFetch: Long?,
             dateUpload: Long?,
             chapterMemo: String?,
+            volume: String?,
+            language: String?,
+            contentAccess: Long?,
+            unlockAt: Long?,
+            note: String?,
+            chapterThumbnailUrl: String?,
+            thumbnailRatio: Double?,
+            views: Long?,
+            likes: Long?,
             // history
             historyId: Long?,
             historyChapterId: Long?,
@@ -109,6 +118,15 @@ data class MangaChapterHistory(
                     dateFetch = dateFetch!!,
                     dateUpload = dateUpload!!,
                     memo = chapterMemo ?: "{}",
+                    volume = volume,
+                    language = language,
+                    contentAccess = contentAccess ?: 0,
+                    unlockAt = unlockAt,
+                    note = note,
+                    thumbnailUrl = chapterThumbnailUrl,
+                    thumbnailRatio = thumbnailRatio,
+                    views = views,
+                    likes = likes,
                 )
             } catch (_: NullPointerException) {
                 ChapterImpl()

@@ -26,4 +26,5 @@ data class MangaUpdate(
     var memo: JsonObject? = null,
     var fetchInterval: Int? = null,
     var nextUpdate: Long? = null,
+    val details: MangaDetails? = null,
 )

@@ -20,12 +20,14 @@ import yokai.domain.chapter.interactor.DeleteChapter
 import yokai.domain.chapter.interactor.GetChapter
 import yokai.domain.chapter.interactor.InsertChapter
 import yokai.domain.chapter.interactor.UpdateChapter
+import yokai.domain.chapter.models.ChapterDetails
 import yokai.domain.chapter.models.ChapterUpdate
 import yokai.domain.chapter.services.ChapterRecognition
 import yokai.domain.history.interactor.GetHistory
 import yokai.domain.history.interactor.UpsertHistory
 import yokai.domain.library.LibraryPreferences
 import yokai.domain.manga.interactor.GetExcludedScanlators
+import yokai.domain.manga.interactor.GetManga
 import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.manga.models.MangaUpdate
 import yokai.domain.manga.services.ChapterReleaseDate
@@ -41,12 +43,15 @@ import kotlin.time.Instant
  * @param rawSourceChapters a list of chapters from the source.
  * @param manga the manga of the chapters.
  * @param source the source of the chapters.
+ * @param refreshCounts whether a chapter is written when only its views and likes changed. They change all the time, and
+ * every write makes the library reload.
  * @return a pair of new insertions and deletions.
  */
 suspend fun syncChaptersWithSource(
     rawSourceChapters: List<SChapter>,
     manga: Manga,
     source: Source,
+    refreshCounts: Boolean = true,
     deleteChapter: DeleteChapter = Injekt.get(),
     getChapter: GetChapter = Injekt.get(),
     insertChapter: InsertChapter = Injekt.get(),
@@ -83,6 +88,9 @@ suspend fun syncChaptersWithSource(
     // Chapters whose metadata have changed.
     val toChange = mutableListOf<ChapterUpdate>()
 
+    // Chapters that changed in nothing that makes the manga count as updated.
+    val detailChanges = mutableListOf<ChapterUpdate>()
+
     val duplicates = dbChapters.groupBy { it.url }
         .filter { it.value.size > 1 }
         .flatMap { (_, chapters) ->
@@ -113,6 +121,7 @@ suspend fun syncChaptersWithSource(
         if (dbChapter == null) {
             toAdd.add(chapter)
         } else {
+            val details = ChapterDetails.of(chapter)
             if (shouldUpdateDbChapter(dbChapter, chapter)) {
                 if ((dbChapter.name != chapter.name || dbChapter.scanlator != chapter.scanlator) &&
                     downloadManager.isChapterDownloaded(dbChapter, manga)
@@ -127,14 +136,18 @@ suspend fun syncChaptersWithSource(
                     chapterNumber = chapter.chapter_number.toDouble(),
                     sourceOrder = chapter.source_order.toLong(),
                     memo = chapter.memo,
+                    details = details,
                 )
                 toChange.add(update)
+            } else if (detailsChanged(ChapterDetails.of(dbChapter), details, refreshCounts)) {
+                detailChanges.add(ChapterUpdate(dbChapter.id!!, details = details))
             }
         }
     }
 
     // Return if there's nothing to add, delete or change, avoid unnecessary db transactions.
     if (toAdd.isEmpty() && toDelete.isEmpty() && toChange.isEmpty()) {
+        if (detailChanges.isNotEmpty()) updateChapter.awaitAll(detailChanges)
         val timeZone = TimeZone.currentSystemDefault()
         val window = FetchInterval.getWindow(Clock.System.now().toLocalDateTime(timeZone).date, timeZone)
         if (manga.fetch_interval == 0 || manga.next_update < window.start.toEpochMilliseconds()) {
@@ -236,8 +249,8 @@ suspend fun syncChaptersWithSource(
             upsertHistory.awaitBulk(transferHistory(deletedHistory, toDelete, updatedToAdd))
         }
 
-        if (toChange.isNotEmpty()) {
-            updateChapter.awaitAll(toChange)
+        if (toChange.isNotEmpty() || detailChanges.isNotEmpty()) {
+            updateChapter.awaitAll(toChange + detailChanges)
         }
 
         // Fix order in source.
@@ -405,6 +418,9 @@ private fun shouldUpdateDbChapter(dbChapter: Chapter, sourceChapter: Chapter): B
         dbChapter.memo != sourceChapter.memo
 }
 
+internal fun detailsChanged(saved: ChapterDetails, new: ChapterDetails, refreshCounts: Boolean): Boolean =
+    saved != if (refreshCounts) new else new.copy(stats = saved.stats)
+
 /**
  * Immediately pulls fresh details and/or the chapter list for [manga] from [source], for a
  * manga that was just added to the library from a screen (browse, global search) where only
@@ -418,9 +434,11 @@ suspend fun fetchAndApplyMangaUpdateOnAdd(
     fetchDetails: Boolean,
     fetchChapters: Boolean,
     updateManga: UpdateManga = Injekt.get(),
+    getManga: GetManga = Injekt.get(),
 ) {
     if (!fetchDetails && !fetchChapters) return
     try {
+        if (fetchDetails) getManga.loadDetails(manga)
         val update = source.getMangaUpdate(manga.copy(), emptyList(), fetchDetails, fetchChapters)
         if (fetchDetails) {
             manga.copyFrom(update.manga())

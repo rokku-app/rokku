@@ -5,11 +5,17 @@ import eu.kanade.tachiyomi.data.database.models.LibraryManga
 import eu.kanade.tachiyomi.data.database.models.MangaCategory
 import eu.kanade.tachiyomi.data.database.models.mapper
 import eu.kanade.tachiyomi.domain.manga.models.Manga
+import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.Json
+import yokai.data.Database
 import yokai.data.DatabaseHandler
+import yokai.data.key
 import yokai.data.memoAdapter
+import yokai.data.trackersFromKeys
 import yokai.data.updateStrategyAdapter
 import yokai.domain.manga.MangaRepository
+import yokai.domain.manga.models.MangaDetails
 import yokai.domain.manga.models.MangaUpdate
 
 class MangaRepositoryImpl(private val handler: DatabaseHandler) : MangaRepository {
@@ -44,6 +50,9 @@ class MangaRepositoryImpl(private val handler: DatabaseHandler) : MangaRepositor
 
     override suspend fun getDuplicateFavorite(title: String, source: Long): Manga? =
         handler.awaitFirstOrNull { mangasQueries.findDuplicateFavorite(title.lowercase(), source, Manga::mapper) }
+
+    override suspend fun getDetails(mangaId: Long): MangaDetails? =
+        handler.awaitOneOrNull { manga_detailsQueries.getByMangaId(mangaId, ::mapDetails) }
 
     override suspend fun update(update: MangaUpdate): Boolean {
         return try {
@@ -92,6 +101,7 @@ class MangaRepositoryImpl(private val handler: DatabaseHandler) : MangaRepositor
                     nextUpdate = update.nextUpdate,
                     mangaId = update.id,
                 )
+                update.details?.let { saveDetails(update.id, it) }
             }
         }
     }
@@ -121,8 +131,62 @@ class MangaRepositoryImpl(private val handler: DatabaseHandler) : MangaRepositor
                 fetchInterval = manga.fetch_interval.toLong(),
                 nextUpdate = manga.next_update,
             )
+            manga.details?.takeIf { it != MangaDetails.EMPTY }?.let {
+                saveDetails(mangasQueries.selectLastInsertedRowId().executeAsOne(), it)
+            }
+            // The details' own insert doesn't change this: their primary key is the manga's id
             mangasQueries.selectLastInsertedRowId()
         }
+
+    private fun Database.saveDetails(mangaId: Long, details: MangaDetails) {
+        val saved = manga_detailsQueries.getByMangaId(mangaId, ::mapDetails).executeAsOneOrNull()
+        if (details == (saved ?: MangaDetails.EMPTY)) return
+        manga_detailsQueries.upsert(
+            mangaId = mangaId,
+            altTitles = Json.encodeToString(details.altTitles),
+            language = details.language,
+            originalLanguage = details.originalLanguage,
+            contentRating = details.contentRating?.ordinal?.toLong(),
+            score = details.rating?.score?.toLong(),
+            votes = details.rating?.votes?.toLong(),
+            readingMode = details.readingMode?.ordinal?.toLong(),
+            externalLinks = Json.encodeToString(details.externalLinks),
+            extraInfo = Json.encodeToString(details.extraInfo),
+            trackers = Json.encodeToString(details.trackers.mapKeys { it.key.key }),
+            views = details.stats.views,
+            likes = details.stats.likes,
+            followers = details.stats.followers,
+        )
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    private fun mapDetails(
+        mangaId: Long,
+        altTitles: String,
+        language: String?,
+        originalLanguage: String?,
+        contentRating: Long?,
+        score: Long?,
+        votes: Long?,
+        readingMode: Long?,
+        externalLinks: String,
+        extraInfo: String,
+        trackers: String,
+        views: Long?,
+        likes: Long?,
+        followers: Long?,
+    ) = MangaDetails(
+        altTitles = Json.decodeFromString(altTitles),
+        language = language,
+        originalLanguage = originalLanguage,
+        contentRating = contentRating?.let { SManga.ContentRating.entries.getOrNull(it.toInt()) },
+        rating = score?.let { SManga.Rating(it.toInt(), votes?.toInt()) },
+        readingMode = readingMode?.let { SManga.ReadingMode.entries.getOrNull(it.toInt()) },
+        externalLinks = Json.decodeFromString(externalLinks),
+        extraInfo = Json.decodeFromString(extraInfo),
+        trackers = trackersFromKeys(Json.decodeFromString(trackers)),
+        stats = SManga.Stats(views, likes, followers),
+    )
 
     override suspend fun setCategories(mangaId: Long, categoryIds: List<Long>) =
         handler.await(inTransaction = true) {

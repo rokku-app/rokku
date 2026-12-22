@@ -43,6 +43,15 @@ class MangaChapter(val manga: Manga, val chapter: Chapter) {
             dateFetch: Long,
             dateUpload: Long,
             chapterMemo: String,
+            volume: String?,
+            language: String?,
+            contentAccess: Long,
+            unlockAt: Long?,
+            note: String?,
+            chapterThumbnailUrl: String?,
+            thumbnailRatio: Double?,
+            views: Long?,
+            likes: Long?,
         ) = MangaChapter(
             Manga.mapper(
                 id = mangaId,
@@ -83,6 +92,15 @@ class MangaChapter(val manga: Manga, val chapter: Chapter) {
                 dateFetch = dateFetch,
                 dateUpload = dateUpload,
                 memo = chapterMemo,
+                volume = volume,
+                language = language,
+                contentAccess = contentAccess,
+                unlockAt = unlockAt,
+                note = note,
+                thumbnailUrl = chapterThumbnailUrl,
+                thumbnailRatio = thumbnailRatio,
+                views = views,
+                likes = likes,
             ),
         )
     }

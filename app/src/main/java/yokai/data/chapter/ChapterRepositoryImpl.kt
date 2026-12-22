@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import yokai.data.DatabaseHandler
 import yokai.data.memoAdapter
 import yokai.domain.chapter.ChapterRepository
+import yokai.domain.chapter.models.ChapterDetails
+import yokai.domain.chapter.models.ChapterDetails.Companion.code
+import yokai.domain.chapter.models.ChapterDetails.Companion.unlockAtMillis
 import yokai.domain.chapter.models.ChapterUpdate
 
 class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepository {
@@ -149,6 +152,20 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
                     dateUpload = update.dateUpload,
                     memo = update.memo?.let(memoAdapter::encode),
                 )
+                update.details?.let { details ->
+                    chaptersQueries.updateDetails(
+                        chapterId = update.id,
+                        volume = details.volume,
+                        language = details.language,
+                        contentAccess = details.contentAccess.code,
+                        unlockAt = details.contentAccess.unlockAtMillis,
+                        note = details.note,
+                        thumbnailUrl = details.thumbnail?.url,
+                        thumbnailRatio = details.thumbnail?.aspectRatio,
+                        views = details.stats.views,
+                        likes = details.stats.likes,
+                    )
+                }
             }
         }
     }
@@ -156,6 +173,7 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
     override suspend fun insert(chapter: Chapter): Long? {
         if (chapter.manga_id == null) return null
 
+        val details = ChapterDetails.of(chapter)
         return handler.awaitOneOrNullExecutable(inTransaction = true) {
             chaptersQueries.insert(
                 mangaId = chapter.manga_id!!,
@@ -171,6 +189,15 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
                 dateFetch = chapter.date_fetch,
                 dateUpload = chapter.date_upload,
                 memo = memoAdapter.encode(chapter.memo),
+                volume = details.volume,
+                language = details.language,
+                contentAccess = details.contentAccess.code,
+                unlockAt = details.contentAccess.unlockAtMillis,
+                note = details.note,
+                thumbnailUrl = details.thumbnail?.url,
+                thumbnailRatio = details.thumbnail?.aspectRatio,
+                views = details.stats.views,
+                likes = details.stats.likes,
             )
             chaptersQueries.selectLastInsertedRowId()
         }
@@ -179,6 +206,7 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
     override suspend fun insertBulk(chapters: List<Chapter>) =
         handler.await(true) {
             chapters.map { chapter ->
+                val details = ChapterDetails.of(chapter)
                 chaptersQueries.insert(
                     mangaId = chapter.manga_id!!,
                     url = chapter.url,
@@ -193,6 +221,15 @@ class ChapterRepositoryImpl(private val handler: DatabaseHandler) : ChapterRepos
                     dateFetch = chapter.date_fetch,
                     dateUpload = chapter.date_upload,
                     memo = memoAdapter.encode(chapter.memo),
+                    volume = details.volume,
+                    language = details.language,
+                    contentAccess = details.contentAccess.code,
+                    unlockAt = details.contentAccess.unlockAtMillis,
+                    note = details.note,
+                    thumbnailUrl = details.thumbnail?.url,
+                    thumbnailRatio = details.thumbnail?.aspectRatio,
+                    views = details.stats.views,
+                    likes = details.stats.likes,
                 )
                 val lastInsertId = chaptersQueries.selectLastInsertedRowId().executeAsOne()
                 chapter.copy().apply { id = lastInsertId }

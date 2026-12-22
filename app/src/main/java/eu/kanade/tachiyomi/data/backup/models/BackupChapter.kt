@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.data.database.models.ChapterImpl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 import yokai.data.memoAdapter
+import yokai.domain.chapter.models.ChapterDetails
 
 @Serializable
 data class BackupChapter(
@@ -25,6 +26,17 @@ data class BackupChapter(
     // Same field number as Mihon's chapter `memo` so backups are interchangeable
     @ProtoNumber(13) var memo: String? = null,
 
+    // Same field numbers and values as Mihon's, for what sources give from tachiyomix 1.7 on
+    @ProtoNumber(14) var volume: String? = null,
+    @ProtoNumber(17) var language: String? = null,
+    @ProtoNumber(18) var contentAccess: Int = 0,
+    @ProtoNumber(19) var note: String? = null,
+    @ProtoNumber(20) var unlockAt: Long? = null,
+    @ProtoNumber(21) var thumbnailUrl: String? = null,
+    @ProtoNumber(22) var thumbnailRatio: Double = 1.0,
+    @ProtoNumber(23) var views: Long? = null,
+    @ProtoNumber(24) var likes: Long? = null,
+
     // J2K specific values
     @ProtoNumber(800) var pagesLeft: Int = 0,
 ) {
@@ -42,6 +54,19 @@ data class BackupChapter(
             source_order = this@BackupChapter.sourceOrder
             pages_left = this@BackupChapter.pagesLeft
             memo = memoAdapter.decode(this@BackupChapter.memo ?: "")
+            setDetails(
+                ChapterDetails.of(
+                    volume = this@BackupChapter.volume,
+                    language = this@BackupChapter.language,
+                    contentAccess = this@BackupChapter.contentAccess.toLong(),
+                    unlockAt = this@BackupChapter.unlockAt,
+                    note = this@BackupChapter.note,
+                    thumbnailUrl = this@BackupChapter.thumbnailUrl,
+                    thumbnailRatio = this@BackupChapter.thumbnailRatio,
+                    views = this@BackupChapter.views,
+                    likes = this@BackupChapter.likes,
+                ),
+            )
         }
     }
 
@@ -61,6 +86,15 @@ data class BackupChapter(
             dateFetch: Long,
             dateUpload: Long,
             memo: String,
+            volume: String?,
+            language: String?,
+            contentAccess: Long,
+            unlockAt: Long?,
+            note: String?,
+            thumbnailUrl: String?,
+            thumbnailRatio: Double?,
+            views: Long?,
+            likes: Long?,
         ) = BackupChapter(
             url = url,
             name = name,
@@ -75,6 +109,15 @@ data class BackupChapter(
             dateFetch = dateFetch,
             dateUpload = dateUpload,
             memo = memoAdapter.decode(memo).takeIf { it.isNotEmpty() }?.let(memoAdapter::encode),
+            volume = volume,
+            language = language,
+            contentAccess = contentAccess.toInt(),
+            unlockAt = unlockAt,
+            note = note,
+            thumbnailUrl = thumbnailUrl,
+            thumbnailRatio = thumbnailRatio ?: 1.0,
+            views = views,
+            likes = likes,
         )
     }
 }

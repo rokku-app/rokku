@@ -1,5 +1,6 @@
 package yokai.domain.manga.interactor
 
+import eu.kanade.tachiyomi.domain.manga.models.Manga
 import yokai.domain.manga.MangaRepository
 
 class GetManga(
@@ -17,4 +18,14 @@ class GetManga(
         title: String,
         source: Long,
     ) = mangaRepository.getDuplicateFavorite(title, source)
+
+    suspend fun awaitDetails(id: Long) = mangaRepository.getDetails(id)
+
+    /**
+     * Fills in [Manga.details]. Needed before handing [manga] to its source: one that returns the same object with a
+     * few changes would otherwise clear the stored details.
+     */
+    suspend fun loadDetails(manga: Manga) {
+        if (manga.details == null) manga.details = manga.id?.let { awaitDetails(it) }
+    }
 }

@@ -6,12 +6,16 @@ import eu.kanade.tachiyomi.data.database.models.TrackImpl
 import eu.kanade.tachiyomi.data.database.models.readingModeType
 import eu.kanade.tachiyomi.data.library.CustomMangaManager
 import eu.kanade.tachiyomi.domain.manga.models.Manga
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import eu.kanade.tachiyomi.source.model.safeMemo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
+import yokai.data.key
 import yokai.data.memoAdapter
+import yokai.data.trackersFromKeys
 import yokai.domain.library.custom.model.CustomMangaInfo
+import yokai.domain.manga.models.MangaDetails
 
 @Suppress("DEPRECATION")
 @Serializable
@@ -63,6 +67,21 @@ data class BackupManga(
     // Same field number as Mihon's `nextUpdate` (epoch millis, 0 when unknown)
     @ProtoNumber(113) var nextUpdate: Long = 0,
 
+    // Same field numbers and values as Mihon's, for what sources give from tachiyomix 1.7 on
+    @ProtoNumber(114) var altTitles: List<String> = emptyList(),
+    @ProtoNumber(116) var language: String? = null,
+    @ProtoNumber(117) var contentRating: Int? = null,
+    @ProtoNumber(118) var score: Int? = null,
+    @ProtoNumber(119) var readingMode: Int? = null,
+    @ProtoNumber(120) var votes: Int? = null,
+    @ProtoNumber(121) var originalLanguage: String? = null,
+    @ProtoNumber(122) var externalLinks: List<BackupExternalLink> = emptyList(),
+    @ProtoNumber(123) var trackers: Map<String, String> = emptyMap(),
+    @ProtoNumber(124) var views: Long? = null,
+    @ProtoNumber(125) var likes: Long? = null,
+    @ProtoNumber(126) var followers: Long? = null,
+    @ProtoNumber(127) var extraInfo: List<BackupExtraInfo> = emptyList(),
+
     // Rokku specific values, numbered far above the other forks' ranges
     @ProtoNumber(1000) var scanlatorPriority: List<String> = emptyList(),
 ) {
@@ -89,8 +108,38 @@ data class BackupManga(
             update_strategy = this@BackupManga.updateStrategy
             memo = memoAdapter.decode(this@BackupManga.memo ?: "")
             next_update = this@BackupManga.nextUpdate
+            details = getDetails()
         }
     }
+
+    fun setDetails(details: MangaDetails) {
+        altTitles = details.altTitles
+        language = details.language
+        contentRating = details.contentRating?.ordinal
+        score = details.rating?.score
+        readingMode = details.readingMode?.ordinal
+        votes = details.rating?.votes
+        originalLanguage = details.originalLanguage
+        externalLinks = details.externalLinks.map { BackupExternalLink(it.label, it.url, it.language) }
+        trackers = details.trackers.mapKeys { it.key.key }
+        views = details.stats.views
+        likes = details.stats.likes
+        followers = details.stats.followers
+        extraInfo = details.extraInfo.map { BackupExtraInfo(it.label, it.value) }
+    }
+
+    private fun getDetails() = MangaDetails(
+        altTitles = altTitles,
+        language = language,
+        originalLanguage = originalLanguage,
+        contentRating = contentRating?.let(SManga.ContentRating.entries::getOrNull),
+        rating = score?.let { SManga.Rating(it, votes) },
+        readingMode = readingMode?.let(SManga.ReadingMode.entries::getOrNull),
+        externalLinks = externalLinks.map { SManga.ExternalLink(it.label, it.url, it.language) },
+        extraInfo = extraInfo.map { SManga.ExtraInfo(it.label, it.value) },
+        trackers = trackersFromKeys(trackers),
+        stats = SManga.Stats(views, likes, followers),
+    ).sanitized()
 
     fun getChaptersImpl(): List<ChapterImpl> {
         return chapters.map {

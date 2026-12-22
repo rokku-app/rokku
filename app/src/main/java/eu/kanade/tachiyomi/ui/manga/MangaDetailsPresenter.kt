@@ -617,6 +617,7 @@ class MangaDetailsPresenter(
     ) {
         if (!fetchDetails && !fetchChapters) return
         withIOContext {
+            if (fetchDetails) getManga.loadDetails(manga)
             val existingChapters = if (fetchChapters) {
                 // Extensions that keep state in their chapters (e.g. an incremental fetch cache)
                 // read it from the source's first chapter

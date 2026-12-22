@@ -1,0 +1,27 @@
+CREATE TABLE manga_details(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    alt_titles TEXT NOT NULL,
+    language TEXT,
+    original_language TEXT,
+    content_rating INTEGER,
+    score INTEGER,
+    votes INTEGER,
+    reading_mode INTEGER,
+    external_links TEXT NOT NULL,
+    extra_info TEXT NOT NULL,
+    trackers TEXT NOT NULL,
+    views INTEGER,
+    likes INTEGER,
+    followers INTEGER,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+getByMangaId:
+SELECT *
+FROM manga_details
+WHERE manga_id = :mangaId;
+
+upsert:
+INSERT OR REPLACE INTO manga_details(manga_id, alt_titles, language, original_language, content_rating, score, votes, reading_mode, external_links, extra_info, trackers, views, likes, followers)
+VALUES (:mangaId, :altTitles, :language, :originalLanguage, :contentRating, :score, :votes, :readingMode, :externalLinks, :extraInfo, :trackers, :views, :likes, :followers);
