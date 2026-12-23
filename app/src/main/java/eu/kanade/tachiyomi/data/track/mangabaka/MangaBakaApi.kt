@@ -51,7 +51,7 @@ class MangaBakaApi(
                 .header(
                     "User-Agent",
                     "Rokku/${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID}) " +
-                        "(Android) (https://github.com/thiago8rocha/Rokku)",
+                        "(Android) (https://github.com/rokku-app/rokku)",
                 ).build()
                 .let(it::proceed)
         }.build()

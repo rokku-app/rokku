@@ -34,7 +34,7 @@ class BangumiInterceptor(val bangumi: Bangumi) : Interceptor {
 
         val body = originalRequest.body
         val authRequest = originalRequest.newBuilder()
-            .header("User-Agent", "thiago8rocha/rokku/${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})")
+            .header("User-Agent", "rokku-app/rokku/${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})")
             .header("Authorization", "Bearer ${currAuth.accessToken}")
             .apply {
                 if (originalRequest.method == "GET") {
