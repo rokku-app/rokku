@@ -1289,4 +1289,16 @@
     <string name="shader_parameters">Parametrar</string>
     <string name="shader_param_default">Standard %1$s</string>
     <string name="shader_param_range">%1$s till %2$s, standard %3$s</string>
+    <string name="upcoming">Kommande</string>
+    <string name="content_rating">Innehållsklassificering</string>
+    <string name="content_rating_everyone">Alla</string>
+    <string name="content_rating_teen">Tonåring</string>
+    <string name="content_rating_mature">Mogna</string>
+    <string name="content_rating_adults">Vuxna endast</string>
+    <string name="original_language">Originalspråk</string>
+    <string name="alternative_titles">Alternativa titlar</string>
+    <string name="links">Länkar</string>
+    <string name="show_chapter_thumbnails">Visa kapitel tumnaglar</string>
+    <string name="chapter_volume_">Volym %1$s</string>
+    <string name="chapter_unlocks_">Låser upp %1$s</string>
 </resources>
