@@ -43,6 +43,6 @@ what Weblate pushes back automatically.
   as a pull request for review before merging.
 
 This is wired up via the [Hosted Weblate GitHub App](https://github.com/apps/hosted-weblate),
-installed on the `thiago8rocha/rokku` repository. No webhook or deploy key needs to be
+installed on the `rokku-app/rokku` repository. No webhook or deploy key needs to be
 maintained by hand — the app manages both directions (pull notifications and translation
 push-back) through its own installation token.
