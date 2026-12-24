@@ -6,20 +6,48 @@ concurrency:
 
 on:
   pull_request:
-    paths:
-      - '**'
-      - '!**.md'
-      - '!i18n/src/commonMain/moko-resources/**/strings.xml'
-      - '!i18n/src/commonMain/moko-resources/**/plurals.xml'
-      - 'i18n/src/commonMain/moko-resources/base/strings.xml'
-      - 'i18n/src/commonMain/moko-resources/base/plurals.xml'
 
 permissions:
   checks: write
 
 jobs:
+  # "Build app" is a required check. A `paths` filter on the trigger would leave it pending
+  # forever on docs or translation-only PRs, while a job skipped by `if` counts as passed.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      needs_build: ${{ steps.filter.outputs.needs_build }}
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+
+      - name: Check changed files
+        id: filter
+        run: |
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          needs_build=false
+          while IFS= read -r file; do
+            case "$file" in
+              i18n/src/commonMain/moko-resources/base/strings.xml | \
+              i18n/src/commonMain/moko-resources/base/plurals.xml)
+                needs_build=true ;;
+              *.md | \
+              i18n/src/commonMain/moko-resources/*/strings.xml | \
+              i18n/src/commonMain/moko-resources/*/plurals.xml) ;;
+              *) needs_build=true ;;
+            esac
+          done <<< "$files"
+          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build app
+    needs: changes
+    # Anything but an explicit "false" builds, so a failed detection never skips the check.
+    if: ${{ !cancelled() && needs.changes.outputs.needs_build != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -84,6 +112,7 @@ jobs:
   smoke-test:
     name: Smoke-test release build
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
 
     steps:
