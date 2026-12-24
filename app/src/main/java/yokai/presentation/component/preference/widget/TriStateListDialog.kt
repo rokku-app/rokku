@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ fun <T> TriStateListDialog(
     initialChecked: List<T>,
     initialInversed: List<T>,
     itemLabel: @Composable (T) -> String,
+    allItemLabel: String? = null,
     onDismissRequest: () -> Unit,
     onValueChanged: (newIncluded: List<T>, newExcluded: List<T>) -> Unit,
 ) {
@@ -78,44 +80,28 @@ fun <T> TriStateListDialog(
                 Box {
                     val listState = rememberLazyListState()
                     LazyColumn(state = listState) {
+                        if (allItemLabel != null) {
+                            item {
+                                TriStateRow(
+                                    label = allItemLabel,
+                                    state = if (State.CHECKED in selected) State.UNCHECKED else State.CHECKED,
+                                    onClick = null,
+                                )
+                            }
+                        }
                         itemsIndexed(items = items) { index, item ->
                             val state = selected[index]
-                            Row(
-                                modifier = Modifier
-                                    .clip(MaterialTheme.shapes.small)
-                                    .clickable {
-                                        selected[index] = when (state) {
-                                            State.UNCHECKED -> State.CHECKED
-                                            State.CHECKED -> State.INVERSED
-                                            State.INVERSED -> State.UNCHECKED
-                                        }
+                            TriStateRow(
+                                label = itemLabel(item),
+                                state = state,
+                                onClick = {
+                                    selected[index] = when (state) {
+                                        State.UNCHECKED -> State.CHECKED
+                                        State.CHECKED -> State.INVERSED
+                                        State.INVERSED -> State.UNCHECKED
                                     }
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    modifier = Modifier.padding(end = 20.dp),
-                                    imageVector = when (state) {
-                                        State.UNCHECKED -> Icons.Rounded.CheckBoxOutlineBlank
-                                        State.CHECKED -> Icons.Rounded.CheckBox
-                                        State.INVERSED -> Icons.Rounded.DisabledByDefault
-                                    },
-                                    tint = if (state == State.UNCHECKED) {
-                                        LocalContentColor.current
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
-                                    contentDescription = stringResource(
-                                        when (state) {
-                                            State.UNCHECKED -> MR.strings.not_selected
-                                            State.CHECKED -> MR.strings.selected
-                                            State.INVERSED -> MR.strings.disabled
-                                        },
-                                    ),
-                                )
-                                Text(text = itemLabel(item))
-                            }
+                                },
+                            )
                         }
                     }
 
@@ -146,3 +132,44 @@ fun <T> TriStateListDialog(
         },
     )
 }
+
+@Composable
+private fun TriStateRow(
+    label: String,
+    state: State,
+    onClick: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
+            .defaultMinSize(minHeight = 48.dp)
+            .fillMaxWidth()
+            .alpha(if (onClick != null) 1f else DISABLED_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.padding(end = 20.dp),
+            imageVector = when (state) {
+                State.UNCHECKED -> Icons.Rounded.CheckBoxOutlineBlank
+                State.CHECKED -> Icons.Rounded.CheckBox
+                State.INVERSED -> Icons.Rounded.DisabledByDefault
+            },
+            tint = if (state == State.UNCHECKED) {
+                LocalContentColor.current
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+            contentDescription = stringResource(
+                when (state) {
+                    State.UNCHECKED -> MR.strings.not_selected
+                    State.CHECKED -> MR.strings.selected
+                    State.INVERSED -> MR.strings.disabled
+                },
+            ),
+        )
+        Text(text = label)
+    }
+}
+
+private const val DISABLED_ALPHA = 0.38f
