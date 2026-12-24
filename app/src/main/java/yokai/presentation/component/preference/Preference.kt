@@ -22,6 +22,7 @@ sealed class Preference {
         abstract val subtitle: String?
         abstract val icon: ImageVector?
         abstract val onValueChanged: suspend (newValue: T) -> Boolean
+        open val isBeta: Boolean = false
 
         /**
          * A basic [PreferenceItem] that only displays texts.
@@ -33,6 +34,7 @@ sealed class Preference {
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (newValue: String) -> Boolean = { true },
 
+            override val isBeta: Boolean = false,
             val onClick: (() -> Unit)? = null,
         ) : PreferenceItem<String>()
 
@@ -46,6 +48,7 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (newValue: Boolean) -> Boolean = { true },
+            override val isBeta: Boolean = false,
         ) : PreferenceItem<Boolean>()
 
         /**
@@ -75,6 +78,7 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (newValue: T) -> Boolean = { true },
+            override val isBeta: Boolean = false,
 
             val entries: ImmutableMap<T, String>,
         ) : PreferenceItem<T>() {
@@ -98,6 +102,7 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (newValue: String) -> Boolean = { true },
+            override val isBeta: Boolean = false,
 
             val entries: ImmutableMap<String, String>,
         ) : PreferenceItem<String>()

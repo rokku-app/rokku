@@ -27,10 +27,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.icerock.moko.resources.compose.stringResource
 import kotlinx.coroutines.delay
+import yokai.i18n.MR
+import yokai.presentation.component.preference.LocalPreferenceBeta
 import yokai.presentation.component.preference.LocalPreferenceHighlighted
 import yokai.presentation.component.preference.LocalPreferenceMinHeight
 import kotlin.time.Duration.Companion.seconds
@@ -68,7 +78,7 @@ internal fun BasePreferenceWidget(
             if (!title.isNullOrBlank()) {
                 Text(
                     modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
-                    text = title,
+                    text = if (LocalPreferenceBeta.current) title.withBetaTag() else AnnotatedString(title),
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
                     style = MaterialTheme.typography.titleLarge,
@@ -83,6 +93,21 @@ internal fun BasePreferenceWidget(
                 content = { widget() },
             )
         }
+    }
+}
+
+@Composable
+private fun String.withBetaTag(): AnnotatedString = buildAnnotatedString {
+    append(this@withBetaTag)
+    withStyle(
+        SpanStyle(
+            color = MaterialTheme.colorScheme.secondary,
+            fontSize = 0.75.em,
+            fontWeight = FontWeight.Bold,
+            baselineShift = BaselineShift.Superscript,
+        ),
+    ) {
+        append(stringResource(MR.strings.beta))
     }
 }
 

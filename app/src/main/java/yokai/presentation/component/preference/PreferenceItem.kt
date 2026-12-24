@@ -30,6 +30,7 @@ import yokai.presentation.component.preference.widget.TextPreferenceWidget
 import yokai.presentation.component.preference.widget.TrackingPreferenceWidget
 
 val LocalPreferenceHighlighted = compositionLocalOf(structuralEqualityPolicy()) { false }
+val LocalPreferenceBeta = compositionLocalOf(structuralEqualityPolicy()) { false }
 val LocalPreferenceMinHeight = compositionLocalOf(structuralEqualityPolicy()) { 56.dp }
 
 @Composable
@@ -47,6 +48,7 @@ fun StatusWrapper(
         content = {
             CompositionLocalProvider(
                 LocalPreferenceHighlighted provides highlighted,
+                LocalPreferenceBeta provides item.isBeta,
                 content = content,
             )
         },
