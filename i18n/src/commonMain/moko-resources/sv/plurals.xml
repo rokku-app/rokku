@@ -113,4 +113,20 @@
         <item quantity="one">%1$d sekund per sida</item>
         <item quantity="other">%1$d sekunder per sida</item>
     </plurals>
+    <plurals name="views_">
+        <item quantity="one">%1$s visning</item>
+        <item quantity="other">%1$s visningar</item>
+    </plurals>
+    <plurals name="likes_">
+        <item quantity="one">%1$s gillning</item>
+        <item quantity="other">%1$s gillningar</item>
+    </plurals>
+    <plurals name="followers_">
+        <item quantity="one">%1$s följare</item>
+        <item quantity="other">%1$s följare</item>
+    </plurals>
+    <plurals name="votes_">
+        <item quantity="one">%1$s röster</item>
+        <item quantity="other">%1$s röstningar</item>
+    </plurals>
 </resources>
