@@ -2,10 +2,6 @@ package yokai.presentation.category
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -32,13 +27,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -48,8 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
@@ -77,8 +67,10 @@ import yokai.presentation.AppBarType
 import yokai.presentation.category.CategoryScreenModel.Companion.CREATE_ID
 import yokai.presentation.component.IncognitoTextInput
 import yokai.presentation.component.PreferenceAlertDialog
+import yokai.presentation.component.dragHandle
 import yokai.presentation.component.preference.LegacyText
 import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
+import yokai.presentation.component.rememberReorderState
 import yokai.presentation.core.pinnedAppBarScrollBehavior
 import yokai.presentation.settings.SettingsScaffold
 import yokai.util.Screen
@@ -96,7 +88,12 @@ class CategoryScreen : Screen() {
         val screenModel = rememberScreenModel { CategoryScreenModel() }
         val state by screenModel.state.collectAsState()
         val listState = rememberLazyListState()
-        val reorderState = rememberReorderState(listState, state.visibleItems, screenModel)
+        val reorderState = rememberReorderState(
+            listState = listState,
+            ids = state.visibleItems.map { it.id },
+            onMove = screenModel::move,
+            onDrop = screenModel::saveOrder,
+        )
         var deletingId by rememberSaveable { mutableStateOf<Int?>(null) }
 
         LaunchedEffect(Unit) { screenModel.errors.collect { context.toast(it) } }
@@ -166,7 +163,7 @@ class CategoryScreen : Screen() {
                                     RowIcon(
                                         R.drawable.ic_drag_handle_24dp,
                                         MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f),
-                                        modifier = Modifier.dragHandle(reorderState, item.id),
+                                        modifier = Modifier.dragHandle(reorderState, item.id, RowHeight),
                                     )
                                 }
                             },
@@ -376,93 +373,5 @@ private fun UndoSnackbar(pendingDeleteId: Int?, onUndo: () -> Unit, onDismiss: (
             settled = true
             snackbar?.dismiss()
         }
-    }
-}
-
-@Composable
-private fun rememberReorderState(
-    listState: LazyListState,
-    items: List<CategoryScreenModel.Item>,
-    screenModel: CategoryScreenModel,
-): ReorderState {
-    val currentItems by rememberUpdatedState(items)
-    val state = remember(listState, screenModel) {
-        ReorderState(
-            listState = listState,
-            canMove = { id, step ->
-                currentItems.indexOfFirst { it.id == id }.let { it >= 0 && it + step in currentItems.indices }
-            },
-            onMove = screenModel::move,
-            onDrop = screenModel::saveOrder,
-        )
-    }
-    LaunchedEffect(state.draggedId) { if (state.draggedId != null) state.scrollAtEdges() }
-    return state
-}
-
-private class ReorderState(
-    private val listState: LazyListState,
-    private val canMove: (id: Int, step: Int) -> Boolean,
-    private val onMove: (id: Int, step: Int) -> Unit,
-    private val onDrop: () -> Unit,
-) {
-    var draggedId by mutableStateOf<Int?>(null)
-        private set
-    var offset by mutableFloatStateOf(0f)
-        private set
-
-    fun start(id: Int) {
-        draggedId = id
-        offset = 0f
-    }
-
-    fun dragBy(delta: Float, rowHeight: Float) {
-        val id = draggedId ?: return
-        offset += delta
-        // Same as the RecyclerView: a row only gives way once the dragged one covers it entirely.
-        val step = when {
-            offset >= rowHeight -> 1
-            offset <= -rowHeight -> -1
-            else -> return
-        }
-        if (!canMove(id, step)) return
-        // The list would otherwise follow its first visible row when that is the one moving.
-        listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
-        onMove(id, step)
-        offset -= step * rowHeight
-    }
-
-    fun stop() {
-        draggedId = null
-        offset = 0f
-        onDrop()
-    }
-
-    suspend fun scrollAtEdges() {
-        while (true) {
-            withFrameNanos {}
-            val layout = listState.layoutInfo
-            val item = layout.visibleItemsInfo.find { it.key == draggedId } ?: continue
-            val top = item.offset + offset
-            val outside = when {
-                offset < 0 && top < layout.viewportStartOffset -> top - layout.viewportStartOffset
-                offset > 0 && top + item.size > layout.viewportEndOffset -> top + item.size - layout.viewportEndOffset
-                else -> continue
-            }
-            dragBy(listState.scrollBy(outside * 0.2f), item.size.toFloat())
-        }
-    }
-}
-
-private fun Modifier.dragHandle(state: ReorderState, id: Int): Modifier = pointerInput(state, id) {
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        down.consume()
-        state.start(id)
-        drag(down.id) { change ->
-            state.dragBy(change.positionChange().y, RowHeight.toPx())
-            change.consume()
-        }
-        state.stop()
     }
 }
