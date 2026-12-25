@@ -1,4 +1,4 @@
-package yokai.presentation.settings.screen.database
+package yokai.presentation.settings.screen.advanced
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -129,10 +129,10 @@ class ClearDatabaseScreen : Screen() {
                             ),
                         ) {
                             items(items) { item ->
-                                SourceRow(
+                                ClearDatabaseItem(
                                     item = item,
                                     selected = item.source.id in state.selection,
-                                    onToggle = { screenModel.toggle(item.source.id) },
+                                    onToggle = { screenModel.toggleSelection(item.source.id) },
                                 )
                             }
                         }
@@ -149,8 +149,8 @@ class ClearDatabaseScreen : Screen() {
                 if (showDialog) {
                     ConfirmDialog(
                         onDismissRequest = { showDialog = false },
-                        onConfirm = { keepRead ->
-                            screenModel.clearSelected(keepRead)
+                        onConfirm = { keepReadManga ->
+                            screenModel.removeMangaBySourceId(keepReadManga)
                             view.snack(MR.strings.clear_database_completed)
                         },
                     )
@@ -202,7 +202,7 @@ private fun AppBarActions(state: ClearDatabaseScreenModel.State, screenModel: Cl
 }
 
 @Composable
-private fun SourceRow(item: ClearDatabaseScreenModel.SourceItem, selected: Boolean, onToggle: () -> Unit) {
+private fun ClearDatabaseItem(item: ClearDatabaseScreenModel.SourceItem, selected: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     Row(
         modifier = Modifier
@@ -288,9 +288,9 @@ private fun DeleteButton(visible: Boolean, onClick: () -> Unit, modifier: Modifi
 }
 
 @Composable
-private fun ConfirmDialog(onDismissRequest: () -> Unit, onConfirm: (keepRead: Boolean) -> Unit) {
+private fun ConfirmDialog(onDismissRequest: () -> Unit, onConfirm: (keepReadManga: Boolean) -> Unit) {
     val context = LocalContext.current
-    var keepRead by rememberSaveable { mutableStateOf(true) }
+    var keepReadManga by rememberSaveable { mutableStateOf(true) }
     PreferenceAlertDialog(
         onDismissRequest = onDismissRequest,
         title = null,
@@ -299,7 +299,7 @@ private fun ConfirmDialog(onDismissRequest: () -> Unit, onConfirm: (keepRead: Bo
             TextButton(
                 onClick = {
                     onDismissRequest()
-                    onConfirm(keepRead)
+                    onConfirm(keepReadManga)
                 },
             ) {
                 Text(text = context.getString(AR.string.ok))
@@ -313,10 +313,10 @@ private fun ConfirmDialog(onDismissRequest: () -> Unit, onConfirm: (keepRead: Bo
     ) {
         LegacyDialogRow(
             label = stringResource(MR.strings.clear_db_exclude_read),
-            modifier = Modifier.toggleable(value = keepRead, role = Role.Checkbox, onValueChange = { keepRead = it }),
+            modifier = Modifier.toggleable(value = keepReadManga, role = Role.Checkbox, onValueChange = { keepReadManga = it }),
         ) {
             Checkbox(
-                checked = keepRead,
+                checked = keepReadManga,
                 onCheckedChange = null,
                 modifier = Modifier.scale(0.9f),
                 colors = CheckboxDefaults.colors(uncheckedColor = LegacyPreferenceStyle.secondaryTextColor),

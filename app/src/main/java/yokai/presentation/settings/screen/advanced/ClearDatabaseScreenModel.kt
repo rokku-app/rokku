@@ -1,4 +1,4 @@
-package yokai.presentation.settings.screen.database
+package yokai.presentation.settings.screen.advanced
 
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
@@ -24,7 +24,7 @@ class ClearDatabaseScreenModel : StateScreenModel<ClearDatabaseScreenModel.State
         screenModelScope.launchIO { loadSources() }
     }
 
-    fun toggle(sourceId: Long) = mutableState.update {
+    fun toggleSelection(sourceId: Long) = mutableState.update {
         it.copy(selection = if (sourceId in it.selection) it.selection - sourceId else it.selection + sourceId)
     }
 
@@ -44,7 +44,7 @@ class ClearDatabaseScreenModel : StateScreenModel<ClearDatabaseScreenModel.State
         it.copy(sort = sort, items = it.items?.sortedWith(sort.comparator)?.toImmutableList(), selection = emptySet())
     }
 
-    fun clearSelected(keepReadManga: Boolean) {
+    fun removeMangaBySourceId(keepReadManga: Boolean) {
         val sourceIds = state.value.selection.toList()
         mutableState.update { it.copy(selection = emptySet()) }
         screenModelScope.launchIO {

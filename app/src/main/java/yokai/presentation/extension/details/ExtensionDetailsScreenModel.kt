@@ -48,7 +48,7 @@ class ExtensionDetailsScreenModel(private val pkgName: String) :
         }
     }
 
-    fun uninstall() {
+    fun uninstallExtension() {
         extensionManager.uninstallExtension(pkgName)
     }
 

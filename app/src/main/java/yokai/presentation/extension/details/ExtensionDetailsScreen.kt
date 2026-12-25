@@ -132,10 +132,10 @@ class ExtensionDetailsScreen(private val pkgName: String) : Screen() {
                 ) {
                     item(key = "header", contentType = "header") {
                         Column {
-                            ExtensionHeader(
+                            DetailsHeader(
                                 extension = extension,
                                 repoName = state.repoName,
-                                onUninstall = screenModel::uninstall,
+                                onUninstall = screenModel::uninstallExtension,
                             )
                             ListDivider(visible = false)
                         }
@@ -258,7 +258,7 @@ private fun ListDivider(visible: Boolean) {
 private val HeaderTextStyle = TextStyle(fontSize = 14.sp)
 
 @Composable
-private fun ExtensionHeader(extension: Extension.Installed, repoName: String?, onUninstall: () -> Unit) {
+private fun DetailsHeader(extension: Extension.Installed, repoName: String?, onUninstall: () -> Unit) {
     val context = LocalContext.current
     var showUninstallDialog by rememberSaveable { mutableStateOf(false) }
 

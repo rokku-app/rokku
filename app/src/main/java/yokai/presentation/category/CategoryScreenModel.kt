@@ -49,12 +49,12 @@ class CategoryScreenModel : StateScreenModel<CategoryScreenModel.State>(State())
 
             else -> {
                 edit(null)
-                if (id == CREATE_ID) create(name) else rename(id, name)
+                if (id == CREATE_ID) createCategory(name) else renameCategory(id, name)
             }
         }
     }
 
-    private fun create(name: String) = write {
+    private fun createCategory(name: String) = write {
         val category = Category.create(name).apply {
             order = getCategories.await().maxOfOrNull { it.order }.let { (it ?: 0) + 1 }
             mangaSort = LibrarySort.Title.categoryValue
@@ -66,7 +66,7 @@ class CategoryScreenModel : StateScreenModel<CategoryScreenModel.State>(State())
         loadCategories()
     }
 
-    private fun rename(id: Int, name: String) {
+    private fun renameCategory(id: Int, name: String) {
         mutableState.update { state ->
             state.copy(items = state.items.map { if (it.id == id) it.copy(name = name) else it }.toImmutableList())
         }
@@ -89,7 +89,7 @@ class CategoryScreenModel : StateScreenModel<CategoryScreenModel.State>(State())
     }
 
     /** Hides the category until the deletion is confirmed or undone. */
-    fun delete(id: Int) {
+    fun deleteCategory(id: Int) {
         confirmDelete()
         mutableState.update { it.copy(pendingDeleteId = id, editingId = null) }
     }

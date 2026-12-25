@@ -176,7 +176,7 @@ class CategoryScreen : Screen() {
                 deletingId?.let { id ->
                     DeleteDialog(
                         onDismissRequest = { deletingId = null },
-                        onConfirm = { screenModel.delete(id) },
+                        onConfirm = { screenModel.deleteCategory(id) },
                     )
                 }
             }
