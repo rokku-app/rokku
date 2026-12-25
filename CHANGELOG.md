@@ -45,6 +45,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
 - Fixed a crash when installing an extension while the device's storage was unavailable; the install now fails with an error instead
+- Fixed restoring a backup changing entries already in the library: it could remove an entry that wasn't in the library when the backup was made, move an unfinished chapter back to an older page, reset the last update date, add reading time again on every restore, and duplicate chapters from hidden scanlator groups
 
 ## [1.9.1]
 
