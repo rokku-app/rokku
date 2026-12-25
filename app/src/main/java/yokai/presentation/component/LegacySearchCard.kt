@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.compose.stringResource
 import yokai.i18n.MR
@@ -30,9 +31,11 @@ fun RowScope.LegacySearchCard(
     onClose: () -> Unit,
     onBackPress: (() -> Unit)?,
     hint: String = stringResource(MR.strings.search),
+    onSubmit: () -> Boolean = { true },
     actions: @Composable () -> Unit = {},
 ) {
     if (isSearching) {
+        val focusRequester = remember { FocusRequester() }
         LegacyBackButton(onClick = onClose, alpha = LEGACY_SEARCH_TEXT_ALPHA, modifier = Modifier.padding(start = 4.dp))
         LegacySearchTextField(
             query = query,
@@ -41,9 +44,17 @@ fun RowScope.LegacySearchCard(
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 20.dp),
+            focusRequester = focusRequester,
+            onSearch = onSubmit,
         )
         if (query.isNotEmpty()) {
-            LegacyClearButton(onClick = { onQueryChange("") }, modifier = Modifier.padding(end = 4.dp))
+            LegacyClearButton(
+                onClick = {
+                    onQueryChange("")
+                    focusRequester.requestFocus()
+                },
+                modifier = Modifier.padding(end = 4.dp),
+            )
         }
     } else {
         if (onBackPress != null) {

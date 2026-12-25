@@ -367,8 +367,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
                         ) &&
                     actionMode == null &&
                     !(
-                        binding.searchToolbar.hasExpandedActionView() && binding.cardFrame.isVisible &&
-                            controller !is SearchControllerInterface
+                        binding.searchToolbar.hasExpandedActionView() && binding.cardFrame.isVisible
                         )
                 ) {
                     controllerHandlesBackPress = true
@@ -1833,8 +1832,6 @@ interface TabbedInterface
 interface HingeSupportedController {
     fun updateForHinge()
 }
-
-interface SearchControllerInterface : FloatingSearchInterface, SmallToolbarInterface
 
 interface FloatingSearchInterface {
     fun searchTitle(title: String?): String? {
