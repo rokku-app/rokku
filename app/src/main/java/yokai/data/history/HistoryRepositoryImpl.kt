@@ -64,11 +64,11 @@ class HistoryRepositoryImpl(private val handler: DatabaseHandler) : HistoryRepos
     ): List<MangaChapterHistory> =
         handler.awaitList {
             historyQueries.getRecentsBySeries(
-                search,
-                filterScanlators.toInt().toLong(),
-                limit,
-                offset,
-                MangaChapterHistory::mapper,
+                search = search,
+                apply_filter = filterScanlators.toInt().toLong(),
+                limit = limit,
+                offset = offset,
+                mapper = MangaChapterHistory::mapper,
             )
         }
 

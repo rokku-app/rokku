@@ -97,6 +97,12 @@ JOIN (
     -- walking every chapter to look for its history
     FROM history AS H2 CROSS JOIN chapters AS C2
     ON C2._id = H2.history_chapter_id
+    WHERE (
+        :apply_filter = 0 OR NOT EXISTS (
+            SELECT 1 FROM excluded_scanlators AS ES2
+            WHERE ES2.manga_id = C2.manga_id AND ES2.scanlator = C2.scanlator
+        )
+    )
     GROUP BY C2.manga_id
 ) AS max_last_read
 ON C.manga_id = max_last_read.manga_id
@@ -129,6 +135,12 @@ FROM (
     -- walking every chapter to look for its history
     FROM history AS H2 CROSS JOIN chapters AS C2
     ON C2._id = H2.history_chapter_id
+    WHERE (
+        :apply_filter = 0 OR NOT EXISTS (
+            SELECT 1 FROM excluded_scanlators AS ES2
+            WHERE ES2.manga_id = C2.manga_id AND ES2.scanlator = C2.scanlator
+        )
+    )
     GROUP BY C2.manga_id
 ) AS max_last_read  -- Most recent chapters
 JOIN chapters AS C
@@ -169,6 +181,12 @@ FROM (
     FROM chapters AS C2 JOIN mangas AS M2
     ON M2._id = C2.manga_id
     WHERE C2.read = 0
+    AND (
+        :apply_filter = 0 OR NOT EXISTS (
+            SELECT 1 FROM excluded_scanlators AS ES2
+            WHERE ES2.manga_id = C2.manga_id AND ES2.scanlator = C2.scanlator
+        )
+    )
     GROUP BY C2.manga_id
 ) AS newest_chapter
 JOIN chapters AS C
