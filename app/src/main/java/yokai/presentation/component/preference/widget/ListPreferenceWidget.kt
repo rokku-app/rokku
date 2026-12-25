@@ -51,45 +51,62 @@ fun <T> ListPreferenceWidget(
     )
 
     if (isDialogShown) {
-        PreferenceAlertDialog(
-            onDismissRequest = { isDialogShown = false },
+        SingleChoiceDialog(
             title = title,
-            content = {
-                Box {
-                    val legacyStyle = LocalLegacyPreferenceStyle.current
-                    val state = rememberLazyListState(
-                        initialFirstVisibleItemIndex = if (legacyStyle) {
-                            entries.keys.indexOf(value).coerceAtLeast(0)
-                        } else {
-                            0
-                        },
-                    )
-                    LazyColumn(state = state) {
-                        entries.forEach { current ->
-                            val isSelected = value == current.key
-                            item {
-                                DialogRow(
-                                    label = current.value,
-                                    isSelected = isSelected,
-                                    onSelected = {
-                                        onValueChange(current.key!!)
-                                        isDialogShown = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter))
-                    if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { isDialogShown = false }) {
-                    Text(text = stringResource(AR.string.cancel))
-                }
-            },
+            value = value,
+            entries = entries,
+            onValueChange = onValueChange,
+            onDismissRequest = { isDialogShown = false },
         )
     }
+}
+
+@Composable
+fun <T> SingleChoiceDialog(
+    title: String,
+    value: T,
+    entries: Map<out T, String>,
+    onValueChange: (T) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    PreferenceAlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = title,
+        content = {
+            Box {
+                val legacyStyle = LocalLegacyPreferenceStyle.current
+                val state = rememberLazyListState(
+                    initialFirstVisibleItemIndex = if (legacyStyle) {
+                        entries.keys.indexOf(value).coerceAtLeast(0)
+                    } else {
+                        0
+                    },
+                )
+                LazyColumn(state = state) {
+                    entries.forEach { current ->
+                        val isSelected = value == current.key
+                        item {
+                            DialogRow(
+                                label = current.value,
+                                isSelected = isSelected,
+                                onSelected = {
+                                    onValueChange(current.key)
+                                    onDismissRequest()
+                                },
+                            )
+                        }
+                    }
+                }
+                if (state.canScrollBackward) HorizontalDivider(modifier = Modifier.align(Alignment.TopCenter))
+                if (state.canScrollForward) HorizontalDivider(modifier = Modifier.align(Alignment.BottomCenter))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(AR.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

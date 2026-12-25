@@ -6,8 +6,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -102,7 +107,16 @@ fun YokaiScaffold(
     }
 
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehaviorOrDefault.nestedScrollConnection),
+        modifier = modifier
+            .nestedScroll(scrollBehaviorOrDefault.nestedScrollConnection)
+            .then(
+                // MainActivity already pads its content horizontally.
+                if (legacyStyle) {
+                    Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                } else {
+                    Modifier
+                },
+            ),
         floatingActionButton = fab,
         topBar = {
             when {

@@ -41,61 +41,80 @@ fun MultiSelectListPreferenceWidget(
     )
 
     if (isDialogShown) {
-        val selected = remember {
-            preference.entries.keys
-                .filter { values.contains(it) }
-                .toMutableStateList()
-        }
-        PreferenceAlertDialog(
-            onDismissRequest = { isDialogShown = false },
+        MultiChoiceDialog(
             title = preference.title,
-            content = {
-                LazyColumn {
-                    preference.entries.forEach { current ->
-                        item {
-                            val isSelected = selected.contains(current.key)
-                            DialogCheckbox(
-                                label = current.value,
-                                checked = isSelected,
-                                onCheckedChange = {
-                                    if (it) {
-                                        selected.add(current.key)
-                                    } else {
-                                        selected.remove(current.key)
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    if (preference.alwaysSelectedEntry != null) {
-                        item {
-                            DialogCheckbox(
-                                label = preference.alwaysSelectedEntry,
-                                checked = true,
-                                onCheckedChange = {},
-                                enabled = false,
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onValuesChange(selected.toMutableSet())
-                        isDialogShown = false
-                    },
-                ) {
-                    Text(text = stringResource(AR.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { isDialogShown = false }) {
-                    Text(text = stringResource(AR.string.cancel))
-                }
-            },
+            values = values,
+            entries = preference.entries,
+            alwaysSelectedEntry = preference.alwaysSelectedEntry,
+            onValuesChange = onValuesChange,
+            onDismissRequest = { isDialogShown = false },
         )
     }
+}
+
+@Composable
+fun <T> MultiChoiceDialog(
+    title: String,
+    values: Set<T>,
+    entries: Map<T, String>,
+    onValuesChange: (Set<T>) -> Unit,
+    onDismissRequest: () -> Unit,
+    alwaysSelectedEntry: String? = null,
+) {
+    val selected = remember {
+        entries.keys
+            .filter { it in values }
+            .toMutableStateList()
+    }
+    PreferenceAlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = title,
+        content = {
+            LazyColumn {
+                entries.forEach { current ->
+                    item {
+                        val isSelected = selected.contains(current.key)
+                        DialogCheckbox(
+                            label = current.value,
+                            checked = isSelected,
+                            onCheckedChange = {
+                                if (it) {
+                                    selected.add(current.key)
+                                } else {
+                                    selected.remove(current.key)
+                                }
+                            },
+                        )
+                    }
+                }
+                if (alwaysSelectedEntry != null) {
+                    item {
+                        DialogCheckbox(
+                            label = alwaysSelectedEntry,
+                            checked = true,
+                            onCheckedChange = {},
+                            enabled = false,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onValuesChange(selected.toSet())
+                    onDismissRequest()
+                },
+            ) {
+                Text(text = stringResource(AR.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(AR.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

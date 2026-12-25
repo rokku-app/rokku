@@ -39,8 +39,9 @@ import kotlin.math.ln
 @Composable
 fun PreferenceAlertDialog(
     onDismissRequest: () -> Unit,
-    title: String,
+    title: String?,
     confirmButton: @Composable () -> Unit,
+    message: String? = null,
     dismissButton: @Composable (() -> Unit)? = null,
     legacyContentGap: Dp = 16.dp,
     content: @Composable () -> Unit,
@@ -48,8 +49,17 @@ fun PreferenceAlertDialog(
     if (!LocalLegacyPreferenceStyle.current) {
         AlertDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text(text = title) },
-            text = content,
+            title = title?.let { { Text(text = it) } },
+            text = if (message == null) {
+                content
+            } else {
+                {
+                    Column {
+                        Text(text = message, modifier = Modifier.padding(bottom = 16.dp))
+                        content()
+                    }
+                }
+            },
             confirmButton = confirmButton,
             dismissButton = dismissButton,
         )
@@ -62,9 +72,17 @@ fun PreferenceAlertDialog(
         shadowElevation = 6.dp,
     ) {
         val colors = MaterialTheme.colorScheme
-        MaterialTheme(colorScheme = colors.copy(primary = colors.secondary, onPrimary = colors.onSecondary)) {
+        MaterialTheme(colorScheme = colors.copy(primary = colors.secondary)) {
             Column(modifier = Modifier.padding(top = 18.dp, bottom = 14.dp)) {
-                LegacyDialogTitle(title)
+                if (title != null) LegacyDialogTitle(title)
+                if (message != null) {
+                    LegacyText(
+                        text = message,
+                        style = LegacyPreferenceStyle.summary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .padding(top = legacyContentGap)
