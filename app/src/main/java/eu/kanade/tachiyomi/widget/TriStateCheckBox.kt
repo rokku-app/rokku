@@ -22,22 +22,6 @@ import android.R as AR
 class TriStateCheckBox constructor(context: Context, attrs: AttributeSet?) :
     FrameLayout(context, attrs) {
 
-    var useIndeterminateForIgnore: Boolean = false
-        set(value) {
-            field = value
-            if (state == State.IGNORE) {
-                updateDrawable()
-            }
-        }
-
-    var skipInversed: Boolean = false
-        set(value) {
-            field = value
-            if (field && state == State.IGNORE) {
-                state = State.UNCHECKED
-            }
-        }
-
     var text: CharSequence
         get() {
             return binding.textView.text
@@ -80,8 +64,6 @@ class TriStateCheckBox constructor(context: Context, attrs: AttributeSet?) :
     private val uncheckedColor = ColorStateList.valueOf(context.getResourceColor(R.attr.colorControlNormal))
     private val checkedColor = ColorStateList.valueOf(context.getResourceColor(R.attr.colorSecondary))
     private val inverseColor = ColorStateList.valueOf(context.getResourceColor(R.attr.colorSecondaryVariant))
-    private val indeterColor = ColorStateList.valueOf(context.getResourceColor(R.attr.colorPrimary))
-    private val ignoreColor get() = if (useIndeterminateForIgnore) indeterColor else inverseColor
 
     private val disabledColor = ColorStateList.valueOf(
         ColorUtils.setAlphaComponent(
@@ -130,7 +112,7 @@ class TriStateCheckBox constructor(context: Context, attrs: AttributeSet?) :
     fun goToNextStep() {
         setState(
             when (state) {
-                State.CHECKED -> if (skipInversed) State.UNCHECKED else State.IGNORE
+                State.CHECKED -> State.IGNORE
                 State.UNCHECKED -> State.CHECKED
                 else -> State.UNCHECKED
             },
@@ -177,12 +159,7 @@ class TriStateCheckBox constructor(context: Context, attrs: AttributeSet?) :
                 State.UNCHECKED -> {
                     setAnimVectorCompat(
                         when (oldState) {
-                            State.IGNORE -> if (useIndeterminateForIgnore) {
-                                R.drawable.anim_checkbox_indeterminate_to_blank_24dp
-                            } else {
-                                R.drawable.anim_check_box_x_to_blank_24dp
-                            }
-
+                            State.IGNORE -> R.drawable.anim_check_box_x_to_blank_24dp
                             else -> R.drawable.anim_check_box_checked_to_blank_24dp
                         },
                     )
@@ -196,13 +173,13 @@ class TriStateCheckBox constructor(context: Context, attrs: AttributeSet?) :
 
                 State.IGNORE -> {
                     setAnimVectorCompat(
-                        when {
-                            useIndeterminateForIgnore -> R.drawable.anim_check_box_checked_to_indeterminate_24dp
-                            oldState == State.CHECKED -> R.drawable.anim_check_box_checked_to_x_24dp
-                            else -> R.drawable.anim_checkbox_blank_to_x_24dp
+                        if (oldState == State.CHECKED) {
+                            R.drawable.anim_check_box_checked_to_x_24dp
+                        } else {
+                            R.drawable.anim_checkbox_blank_to_x_24dp
                         },
                     )
-                    backgroundTintList = ignoreColor
+                    backgroundTintList = inverseColor
                 }
             }
             if (this@TriStateCheckBox.isEnabled) imageTintList = backgroundTintList
@@ -227,14 +204,8 @@ class TriStateCheckBox constructor(context: Context, attrs: AttributeSet?) :
                 }
 
                 State.IGNORE -> {
-                    setVectorCompat(
-                        if (useIndeterminateForIgnore) {
-                            R.drawable.ic_check_box_indeterminate_24dp
-                        } else {
-                            R.drawable.ic_check_box_x_24dp
-                        },
-                    )
-                    ignoreColor
+                    setVectorCompat(R.drawable.ic_check_box_x_24dp)
+                    inverseColor
                 }
             }
             if (this@TriStateCheckBox.isEnabled) imageTintList = backgroundTintList
