@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.util.view.collapse
 import eu.kanade.tachiyomi.util.view.expand
 import eu.kanade.tachiyomi.util.view.isCollapsed
 import eu.kanade.tachiyomi.util.view.isExpanded
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import yokai.i18n.MR
 import yokai.util.lang.getString
@@ -217,8 +218,7 @@ class ReaderChapterSheet @JvmOverloads constructor(context: Context, attrs: Attr
             if (!sheetBehavior.isExpanded() || activity.isLoading) {
                 false
             } else {
-                viewModel.toggleRead(item.chapter)
-                refreshList()
+                refreshListAfter(viewModel.toggleRead(item.chapter))
                 true
             }
         }
@@ -239,8 +239,7 @@ class ReaderChapterSheet @JvmOverloads constructor(context: Context, attrs: Attr
                     item: ReaderChapterItem,
                 ) {
                     if (!activity.isLoading && sheetBehavior.isExpanded()) {
-                        viewModel.toggleBookmark(item.chapter)
-                        refreshList()
+                        refreshListAfter(viewModel.toggleBookmark(item.chapter))
                     }
                 }
             },
@@ -281,6 +280,16 @@ class ReaderChapterSheet @JvmOverloads constructor(context: Context, attrs: Attr
             )?.binding
         itemView?.bookmarkImage?.isVisible = true
         itemView?.progress?.isVisible = false
+    }
+
+    /**
+     * Shows a change made from the list, which stays where the user scrolled it to.
+     */
+    private fun refreshListAfter(change: Job) {
+        launchUI {
+            change.join()
+            itemAdapter.set(viewModel.getChapters())
+        }
     }
 
     fun refreshList() {

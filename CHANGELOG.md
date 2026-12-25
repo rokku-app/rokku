@@ -37,6 +37,10 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Crop borders now also works on AVIF and CMYK JPEG pages
 
 ### Fixes
+- Fixed the reader going back to the page the chapter was opened at when rotating the device in incognito mode
+- Fixed the reader going back a page after rotating to double pages and back
+- Fixed shifted double pages being forgotten after rotating the device with the automatic page layout
+- Fixed the chapter list in the reader jumping back to the current chapter, and sometimes not showing the change, after marking a chapter as read or bookmarking it
 - Fixed entries missing from the grouped history and Recents when the last chapter read, or the newest one, was from a scanlator group you filtered out
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"

@@ -56,6 +56,7 @@ import eu.kanade.tachiyomi.util.system.localeContext
 import eu.kanade.tachiyomi.util.system.withIOContext
 import eu.kanade.tachiyomi.util.system.withUIContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -468,10 +469,10 @@ class ReaderViewModel(
         return lastPage
     }
 
-    fun toggleRead(chapter: Chapter) {
+    fun toggleRead(chapter: Chapter): Job {
         chapter.read = !chapter.read
         val lastPageToSave = if (chapter.read) chapter.last_page_read.toLong() else 0L
-        viewModelScope.launchNonCancellableIO {
+        return viewModelScope.launchNonCancellableIO {
             updateChapter.await(
                 ChapterUpdate(
                     id = chapter.id!!,
@@ -483,9 +484,9 @@ class ReaderViewModel(
             )
         }
     }
-    fun toggleBookmark(chapter: Chapter) {
+    fun toggleBookmark(chapter: Chapter): Job {
         chapter.bookmark = !chapter.bookmark
-        viewModelScope.launchNonCancellableIO {
+        return viewModelScope.launchNonCancellableIO {
             updateChapter.await(
                 ChapterUpdate(
                     id = chapter.id!!,
@@ -545,6 +546,10 @@ class ReaderViewModel(
         val currentChapters = state.value.viewerChapters ?: return
 
         val selectedChapter = page.chapter
+        // A double page is reported by its first page. Keep the second one when it was the page requested, so going
+        // back to single pages after a rotation doesn't go back a page.
+        val showsRequestedPage = hasExtraPage && selectedChapter.requestedPage == page.index + 1
+        if (!showsRequestedPage) selectedChapter.requestedPage = page.index
 
         // Save last page read and mark as read if needed
         viewModelScope.launchNonCancellableIO {
@@ -649,7 +654,6 @@ class ReaderViewModel(
      * If incognito mode isn't on or has at least 1 tracker
      */
     private suspend fun saveChapterProgress(readerChapter: ReaderChapter, page: ReaderPage, hasExtraPage: Boolean) {
-        readerChapter.requestedPage = readerChapter.chapter.last_page_read
         getChapter.awaitById(readerChapter.chapter.id!!)?.let { dbChapter ->
             readerChapter.chapter.bookmark = dbChapter.bookmark
         }
