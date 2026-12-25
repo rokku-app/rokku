@@ -1,223 +1,32 @@
 package eu.kanade.tachiyomi.ui.more.stats
 
-import android.view.LayoutInflater
-import android.view.View
-import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
-import co.touchlab.kermit.Logger
-import com.github.mikephil.charting.components.XAxis
-import com.github.mikephil.charting.data.BarData
-import com.github.mikephil.charting.data.BarDataSet
-import com.github.mikephil.charting.data.BarEntry
-import com.github.mikephil.charting.data.PieData
-import com.github.mikephil.charting.data.PieDataSet
-import com.github.mikephil.charting.data.PieEntry
-import com.github.mikephil.charting.formatter.ValueFormatter
-import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.database.models.LibraryManga
-import eu.kanade.tachiyomi.data.database.models.Track
-import eu.kanade.tachiyomi.databinding.StatsControllerBinding
-import eu.kanade.tachiyomi.domain.manga.models.Manga
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.ui.base.controller.BaseLegacyController
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.more.stats.details.StatsDetailsController
-import eu.kanade.tachiyomi.util.isLocal
-import eu.kanade.tachiyomi.util.mapStatus
-import eu.kanade.tachiyomi.util.system.getResourceColor
-import eu.kanade.tachiyomi.util.system.roundToTwoDecimal
-import eu.kanade.tachiyomi.util.system.withIOContext
-import eu.kanade.tachiyomi.util.view.compatToolTipText
-import eu.kanade.tachiyomi.util.view.scrollViewWith
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
-import kotlinx.coroutines.launch
-import yokai.i18n.MR
-import yokai.util.lang.getString
-import kotlin.math.roundToInt
-import android.R as AR
+import yokai.presentation.stats.StatsScreen
 
-class StatsController : BaseLegacyController<StatsControllerBinding>() {
+class StatsController : BaseComposeController() {
 
-    val presenter = StatsPresenter()
+    // Both outlive the view, which is gone while the detailed statistics are on screen.
+    private val presenter = StatsPresenter().also { it.onCreate() }
+    private val listState = LazyListState()
 
-    private val mangaDistinct = presenter.mangaDistinct
-    private var scoresList = emptyList<Double>()
-
-    /**
-     * Returns the toolbar title to show when this controller is attached.
-     */
-    override fun getTitle() = activity?.getString(MR.strings.statistics)
-
-    override fun createBinding(inflater: LayoutInflater) = StatsControllerBinding.inflate(inflater)
-
-    override fun onViewCreated(view: View) {
-        super.onViewCreated(view)
-        scrollViewWith(binding.statsScrollView, true)
-        viewScope.launch {
-            val stats = withIOContext { loadGeneralStats() }
-            scoresList = stats.scores
-            bindGeneralStats(stats)
-            if (mangaDistinct.isNotEmpty()) {
-                binding.viewDetailLayout.setOnClickListener {
-                    router.pushController(StatsDetailsController().withFadeTransaction())
-                }
-                handleStatusDistribution()
-            }
-            if (scoresList.isNotEmpty()) handleScoreDistribution()
-        }
-    }
-
-    private fun loadGeneralStats(): GeneralStats {
-        val mangaTracks = mangaDistinct.map { it to presenter.getTracks(it.manga) }
-        return GeneralStats(
-            scores = getScoresList(mangaTracks),
-            trackedManga = mangaTracks.count { it.second.isNotEmpty() },
-            downloadedChapters = mangaDistinct.sumOf { presenter.getDownloadCount(it) },
-            totalTags = mangaDistinct.flatMap { it.manga.getTags() }.distinct().count(),
-            globalUpdateManga = presenter.getGlobalUpdateManga().count(),
-            sources = presenter.getSources().count(),
-            trackers = presenter.getLoggedTrackers().count(),
-            readDuration = presenter.getReadDuration(),
+    @Composable
+    override fun ScreenContent() {
+        val stats by presenter.state.collectAsState()
+        StatsScreen(
+            stats = stats,
+            listState = listState,
+            onDetailsClick = { router.pushController(StatsDetailsController().withFadeTransaction()) },
         )
     }
 
-    private fun bindGeneralStats(stats: GeneralStats) {
-        with(binding) {
-            viewDetailLayout.isVisible = mangaDistinct.isNotEmpty()
-            statsTotalMangaText.text = mangaDistinct.count().toString()
-            statsTotalChaptersText.text = mangaDistinct.sumOf { it.totalChapters }.toString()
-            statsChaptersReadText.text = mangaDistinct.sumOf { it.read }.toString()
-            statsMangaMeanScoreText.text = if (stats.scores.isEmpty()) {
-                statsMangaMeanScoreText.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0)
-                activity?.getString(MR.strings.none)
-            } else {
-                stats.scores.average().roundToTwoDecimal().toString()
-            }
-            statsTrackedMangaText.text = stats.trackedManga.toString()
-            statsChaptersDownloadedText.text = stats.downloadedChapters.toString()
-            statsTotalTagsText.text = stats.totalTags.toString()
-            statsMangaLocalText.text = mangaDistinct.count { it.manga.isLocal() }.toString()
-            statsGlobalUpdateMangaText.text = stats.globalUpdateManga.toString()
-            statsSourcesText.text = stats.sources.toString()
-            statsTrackersText.text = stats.trackers.toString()
-            statsReadDurationText.text = stats.readDuration
-            statsReadDurationLayout.compatToolTipText = activity?.getString(MR.strings.read_duration_info)
-        }
+    override fun onDestroy() {
+        super.onDestroy()
+        presenter.onDestroy()
     }
-
-    private class GeneralStats(
-        val scores: List<Double>,
-        val trackedManga: Int,
-        val downloadedChapters: Int,
-        val totalTags: Int,
-        val globalUpdateManga: Int,
-        val sources: Int,
-        val trackers: Int,
-        val readDuration: String,
-    )
-
-    private fun getScoresList(mangaTracks: List<Pair<LibraryManga, MutableList<Track>>>): List<Double> {
-        return mangaTracks.filter { it.second.isNotEmpty() }
-            .map {
-                it.second.filter { track -> track.score > 0 }
-                    .mapNotNull { track -> presenter.get10PointScore(track) }
-                    .average()
-            }.filter { it > 0.0 }
-    }
-
-    private fun Manga.getTags(): List<String> {
-        return genres.map { it.uppercase() }
-    }
-
-    private fun handleStatusDistribution() {
-        binding.mangaStatsStatusLayout.isVisible = true
-        val statusMap = StatsHelper.STATUS_COLOR_MAP
-        val pieEntries = ArrayList<PieEntry>()
-
-        val mangaStatusDistributionList = statusMap.mapNotNull { (status, color) ->
-            val libraryCount = mangaDistinct.count { it.manga.status == status }
-            if (libraryCount == 0 && status in StatsHelper.HIDDEN_WHEN_EMPTY) return@mapNotNull null
-            pieEntries.add(PieEntry(libraryCount.toFloat(), activity!!.mapStatus(status)))
-            StatusDistributionItem(activity!!.mapStatus(status), libraryCount, color)
-        }
-
-        val pieDataSet = PieDataSet(pieEntries, activity!!.getString(MR.strings.manga_status_distribution))
-        pieDataSet.colors = mangaStatusDistributionList.map { it.color }
-        showMangaStatsStatusChart(pieDataSet)
-        binding.mangaStatsStatusRecyclerView.adapter =
-            StatsLegendAdapter(mangaStatusDistributionList)
-    }
-
-    private fun showMangaStatsStatusChart(pieDataSet: PieDataSet) {
-        try {
-            val pieData = PieData(pieDataSet)
-            pieData.setDrawValues(false)
-
-            binding.mangaStatsStatusPieChart.apply {
-                setHoleColor(ContextCompat.getColor(context, AR.color.transparent))
-                setDrawEntryLabels(false)
-                setTouchEnabled(false)
-                description.isEnabled = false
-                legend.isEnabled = false
-                data = pieData
-                invalidate()
-            }
-        } catch (e: Exception) {
-            Logger.e(e) { "Failed to show chart" }
-        }
-    }
-
-    private fun handleScoreDistribution() {
-        binding.mangaStatsScoreLayout.isVisible = true
-        val scoreMap = StatsHelper.SCORE_COLOR_MAP
-        val userScoreList = scoresList.groupingBy { it.roundToInt().coerceIn(1..10) }
-            .eachCount().toSortedMap()
-
-        val barEntries = scoreMap.map { (score, _) ->
-            BarEntry(score.toFloat(), userScoreList[score]?.toFloat() ?: 0f)
-        }
-        val barDataSet = BarDataSet(barEntries, activity!!.getString(MR.strings.manga_score_distribution))
-        barDataSet.colors = scoreMap.values.toList()
-        showMangaStatsScoreChart(barDataSet)
-    }
-
-    private fun showMangaStatsScoreChart(barDataSet: BarDataSet) {
-        val valueFormatter = object : ValueFormatter() {
-            override fun getFormattedValue(value: Float) = value.toInt().toString()
-        }
-
-        try {
-            with(binding.mangaStatsScoreBarChart) {
-                val barData = BarData(barDataSet)
-                barData.setValueTextColor(activity!!.getResourceColor(R.attr.colorOnBackground))
-                barData.setValueFormatter(valueFormatter)
-                barData.barWidth = 0.6f
-                barData.setValueTextSize(10f)
-                axisLeft.isEnabled = false
-                axisRight.isEnabled = false
-
-                xAxis.apply {
-                    setDrawGridLines(false)
-                    position = XAxis.XAxisPosition.BOTTOM
-                    setLabelCount(barDataSet.entryCount, false)
-                    textColor = activity!!.getResourceColor(R.attr.colorOnBackground)
-                }
-
-                apply {
-                    setTouchEnabled(false)
-                    description.isEnabled = false
-                    legend.isEnabled = false
-                    data = barData
-                    invalidate()
-                }
-            }
-        } catch (e: Exception) {
-            Logger.e(e) { "Failed to show chart" }
-        }
-    }
-
-    class StatusDistributionItem(
-        val status: String,
-        val amount: Int,
-        val color: Int,
-    )
 }
