@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.connections.ConnectionsService
 import eu.kanade.tachiyomi.data.track.TrackService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import yokai.i18n.MR
 import yokai.util.lang.getString
 import eu.kanade.tachiyomi.core.preference.Preference as PreferenceData
@@ -190,6 +191,9 @@ sealed class Preference {
 
         data class CustomPreference(
             override val title: String,
+
+            /** Title and summary of what is inside, so that the settings search can find it. */
+            val searchEntries: ImmutableMap<String, String> = persistentMapOf(),
             val content: @Composable (PreferenceItem<String>) -> Unit,
         ) : PreferenceItem<String>() {
             override val enabled: Boolean = true

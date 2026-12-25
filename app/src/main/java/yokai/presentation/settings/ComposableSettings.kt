@@ -42,5 +42,8 @@ abstract class ComposableSettings : Screen() {
         // Set before showing the destination screen and reset after
         // See BasePreferenceWidget.highlightBackground
         var highlightKey: String? = null
+
+        // The title of the group it is in, since two groups can have items with the same title
+        var highlightGroup: String? = null
     }
 }
