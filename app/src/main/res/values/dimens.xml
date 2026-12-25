@@ -29,10 +29,7 @@
 
 
     <!-- Stats -->
-    <dimen name="marginPage">28dp</dimen>
     <dimen name="marginClose">4dp</dimen>
-    <dimen name="marginSmall">8dp</dimen>
-    <dimen name="marginNormal">12dp</dimen>
     <dimen name="marginFar">56dp</dimen>
 
     <dimen name="appwidget_background_radius">16dp</dimen>
