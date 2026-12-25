@@ -224,6 +224,7 @@ class MigrationListPresenter(
     /** Replaces the match of the manga with [mangaId] by [manga], picked in a manual search. */
     fun useMangaForMigration(mangaId: Long, manga: Manga, source: Source) {
         val item = items.find { it.id == mangaId } ?: return
+        val previousResult = item.searchResult
         setSearchResult(mangaId, SearchResult.Searching)
         presenterScope.launch {
             val result = item.migrationScope.async {
@@ -256,7 +257,7 @@ class MigrationListPresenter(
             if (result != null) {
                 setSearchResult(mangaId, result.toSearchResult())
             } else {
-                setSearchResult(mangaId, SearchResult.NotFound)
+                setSearchResult(mangaId, previousResult)
                 eventChannel.send(Event.NoChaptersFound)
             }
         }
