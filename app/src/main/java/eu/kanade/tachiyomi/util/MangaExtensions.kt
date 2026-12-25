@@ -24,7 +24,7 @@ import eu.kanade.tachiyomi.ui.category.addtolibrary.SetCategoriesSheet
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
 import eu.kanade.tachiyomi.ui.migration.MigrationFlags
-import eu.kanade.tachiyomi.ui.migration.manga.process.MigrationProcessAdapter
+import eu.kanade.tachiyomi.ui.migration.manga.process.migrateManga
 import eu.kanade.tachiyomi.util.chapter.fetchAndApplyMangaUpdateOnAdd
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithTrackServiceTwoWay
 import eu.kanade.tachiyomi.util.lang.asButton
@@ -420,7 +420,7 @@ private suspend fun showAddDuplicateDialog(
         val flags = MigrationFlags.getFlagsFromPositions(enabled, libraryManga)
         val enhancedServices by lazy { Injekt.get<TrackManager>().services.filterIsInstance<EnhancedTrackService>() }
         scope.launchUI {
-            MigrationProcessAdapter.migrateMangaInternal(
+            migrateManga(
                 flags,
                 enhancedServices,
                 Injekt.get(),
