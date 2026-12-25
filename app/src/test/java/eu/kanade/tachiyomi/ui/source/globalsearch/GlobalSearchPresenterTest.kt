@@ -12,14 +12,9 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
 
@@ -31,18 +26,6 @@ import kotlin.random.Random
  * first source's result.
  */
 class GlobalSearchPresenterTest {
-
-    @BeforeEach
-    fun setUp() {
-        // search()'s scheduleSetItems()/onCreate() dispatch onto Dispatchers.Main via
-        // launchUI/withUIContext, which isn't available in a plain JVM test unless installed.
-        Dispatchers.setMain(StandardTestDispatcher())
-    }
-
-    @AfterEach
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
 
     private fun fakeSource(id: Long, delayMs: Long): CatalogueSource {
         val source = mockk<CatalogueSource>(relaxed = true)
@@ -67,8 +50,17 @@ class GlobalSearchPresenterTest {
         every { preferences.showDuplicateInLibraryItems() } returns mockk(relaxed = true) {
             every { get() } returns false
         }
+        every { preferences.onlySearchPinned() } returns mockk(relaxed = true) {
+            every { get() } returns false
+        }
+        every { preferences.onlySearchWithResults() } returns mockk(relaxed = true) {
+            every { get() } returns false
+        }
         return preferences
     }
+
+    private fun GlobalSearchPresenter.loadedSources() =
+        state.value.items.filterValues { it is SearchItemResult.Success }.keys
 
     /**
      * Builds a presenter wired the same way `onCreate()` would leave it for a non-URL query,
@@ -97,7 +89,7 @@ class GlobalSearchPresenterTest {
 
     private suspend fun awaitAllResults(presenter: GlobalSearchPresenter, expectedCount: Int, timeoutMs: Long = 10_000) {
         withTimeout(timeoutMs) {
-            while (presenter.items.count { it.results != null } < expectedCount) {
+            while (presenter.loadedSources().size < expectedCount) {
                 delay(10)
             }
         }
@@ -116,10 +108,10 @@ class GlobalSearchPresenterTest {
             presenter.search("manga")
             awaitAllResults(presenter, sourceCount)
 
-            assertEquals(sourceCount, presenter.items.count { it.results != null })
+            assertEquals(sourceCount, presenter.loadedSources().size)
             assertEquals(
                 sources.map { it.id }.toSet(),
-                presenter.items.filter { it.results != null }.map { it.source.id }.toSet(),
+                presenter.loadedSources().map { it.id }.toSet(),
             )
         } finally {
             presenter.onDestroy()
@@ -136,7 +128,7 @@ class GlobalSearchPresenterTest {
             // sources.forEach and confirm it didn't throw or leave a stray item behind.
             delay(100)
 
-            assertEquals(0, presenter.items.size)
+            assertEquals(0, presenter.state.value.items.size)
         } finally {
             presenter.onDestroy()
         }
@@ -151,8 +143,8 @@ class GlobalSearchPresenterTest {
             presenter.search("manga")
             awaitAllResults(presenter, 1)
 
-            assertEquals(1, presenter.items.size)
-            assertEquals(source.id, presenter.items.single().source.id)
+            assertEquals(1, presenter.state.value.items.size)
+            assertEquals(source.id, presenter.state.value.items.keys.single().id)
         } finally {
             presenter.onDestroy()
         }
@@ -179,10 +171,10 @@ class GlobalSearchPresenterTest {
 
             awaitAllResults(presenter, secondSources.size)
 
-            assertEquals(secondSources.size, presenter.items.size)
+            assertEquals(secondSources.size, presenter.state.value.items.size)
             assertEquals(
                 secondSources.map { it.id }.toSet(),
-                presenter.items.map { it.source.id }.toSet(),
+                presenter.state.value.items.keys.map { it.id }.toSet(),
             )
         } finally {
             presenter.onDestroy()

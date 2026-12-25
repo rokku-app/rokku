@@ -1,5 +1,12 @@
 package eu.kanade.tachiyomi.ui.source.globalsearch
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.runtime.remember
+import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.database.models.create
 import eu.kanade.tachiyomi.data.database.models.removeCover
@@ -18,13 +25,15 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.UriType
 import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
 import eu.kanade.tachiyomi.util.system.launchIO
-import eu.kanade.tachiyomi.util.system.launchUI
-import eu.kanade.tachiyomi.util.system.withUIContext
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -68,27 +77,29 @@ open class GlobalSearchPresenter(
 
     private var fetchSourcesJob: Job? = null
 
-    // Debounces setItems() emissions: with several sources completing within milliseconds of
-    // each other, emitting (and fully re-sorting/rebinding the list) once per source cancels
-    // each cover's in-flight Coil load before it can finish, permanently stranding it blank.
-    // Coalescing rapid completions into a single emission gives loads a chance to complete.
-    private var setItemsJob: Job? = null
-
     private var loadTime = hashMapOf<Long, Long>()
 
     var query = ""
-
-    private val fetchImageFlow = MutableSharedFlow<Pair<List<Manga>, Source>>()
-
-    private var fetchImageJob: Job? = null
 
     private val extensionManager: ExtensionManager by injectLazy()
 
     private var extensionFilter: String? = null
 
-    var items: List<GlobalSearchItem> = emptyList()
+    private val _state = MutableStateFlow(
+        State(
+            sourceFilter = if (preferences.onlySearchPinned().get()) SourceFilter.PinnedOnly else SourceFilter.All,
+            onlyShowHasResults = initialExtensionFilter.isNullOrEmpty() && preferences.onlySearchWithResults().get(),
+            isLoadingExtension = initialExtensionFilter != null,
+        ),
+    )
+    val state = _state.asStateFlow()
 
-    // Guards the read-modify-write of `items` (and the `loadTime` map it sorts by) below --
+    private val openMangaChannel = Channel<Manga>(Channel.BUFFERED)
+
+    /** Mangas to open in place of the search. */
+    val openManga = openMangaChannel.receiveAsFlow()
+
+    // Guards the results (and the `loadTime` map they are sorted by) below --
     // up to 5 sources can finish concurrently on Dispatchers.Default's real thread pool, and
     // without this, two near-simultaneous completions can race: both read the same `items`
     // snapshot, and the second write silently discards the first source's result.
@@ -99,26 +110,41 @@ open class GlobalSearchPresenter(
     override fun onCreate() {
         super.onCreate()
 
+        val isFirstView = !::sources.isInitialized
         extensionFilter = initialExtensionFilter
         sources = getSourcesToQuery()
 
-        if (items.isEmpty()) {
-            // Perform a search with previous or initial state, unless the query is a manga URL
-            // that trySearchMangaByUrl can resolve directly (see its kdoc).
-            val query = initialQuery.orEmpty()
-            if (!trySearchMangaByUrl(query)) {
-                search(query)
-            }
-        }
-        presenterScope.launchUI {
-            view?.setItems(items)
-        }
+        // Perform a search with the initial query, unless it is a manga URL that trySearchMangaByUrl
+        // can resolve directly (see its kdoc).
+        val query = initialQuery.orEmpty()
+        if (isFirstView && !trySearchMangaByUrl(query)) search(query)
     }
 
-    fun refreshSourceFilter() {
+    fun setSourceFilter(filter: SourceFilter) {
+        preferences.onlySearchPinned().set(filter == SourceFilter.PinnedOnly)
+        _state.update { it.copy(sourceFilter = filter) }
         if (!sourceFilterEnabled) return
         sources = getSourcesToQuery()
         search(query, force = true)
+    }
+
+    fun toggleFilterResults() {
+        val enabled = !state.value.onlyShowHasResults
+        preferences.onlySearchWithResults().set(enabled)
+        _state.update { it.copy(onlyShowHasResults = enabled) }
+    }
+
+    /** Follows the changes to [initialManga] in the database. */
+    @Composable
+    fun getManga(initialManga: Manga): androidx.compose.runtime.State<Manga> {
+        // Mangas are equal when they have the same url and source, whatever else changed
+        val manga = remember(initialManga) { mutableStateOf(initialManga, neverEqualPolicy()) }
+        LaunchedEffect(initialManga) {
+            getManga.subscribeByUrlAndSource(initialManga.url, initialManga.source)
+                .filterNotNull()
+                .collectLatest { manga.value = it }
+        }
+        return manga
     }
 
     /**
@@ -166,24 +192,6 @@ open class GlobalSearchPresenter(
         return result
     }
 
-    /**
-     * Creates a catalogue search item
-     */
-    private fun scheduleSetItems() {
-        setItemsJob?.cancel()
-        setItemsJob = presenterScope.launch {
-            delay(250)
-            withUIContext { view?.setItems(items) }
-        }
-    }
-
-    protected open fun createCatalogueSearchItem(
-        source: CatalogueSource,
-        results: List<GlobalSearchMangaItem>?,
-    ): GlobalSearchItem {
-        return GlobalSearchItem(source, results)
-    }
-
     fun confirmDeletion(manga: Manga) {
         manga.removeCover(coverCache)
         val downloadManager: DownloadManager = Injekt.get()
@@ -209,23 +217,16 @@ open class GlobalSearchPresenter(
         // Update query
         this.query = query
 
-        // Create image fetch subscription
-        initializeFetchImageSubscription()
-
-        // Create items with the initial state
-        val initialItems = sources.map { createCatalogueSearchItem(it, null) }
-        items = initialItems
-        presenterScope.launchUI { view?.setItems(items) }
+        fetchSourcesJob?.cancel()
+        _state.update { state ->
+            state.copy(searchQuery = query, items = sources.associateWith { SearchItemResult.Loading })
+        }
         val pinnedSourceIds = preferences.pinnedCatalogues().get()
 
-        fetchSourcesJob?.cancel()
         fetchSourcesJob = presenterScope.launch {
             sources.forEach { source ->
-                launch mainLaunch@{
+                launch {
                     semaphore.withPermit {
-                        if (this@GlobalSearchPresenter.items.find { it.source == source }?.results != null) {
-                            return@mainLaunch
-                        }
                         val mangas = try {
                             source.getSearchManga(1, query, source.getFilterList())
                         } catch (e: OutOfMemoryError) {
@@ -235,40 +236,54 @@ open class GlobalSearchPresenter(
                         }
                             .mangas.take(10)
                             .mapNotNull { networkToLocalManga(it, source.id) }
-                        fetchImage(mangas, source)
+                        // Cancelling the search ends the request above with an error, treated as no results
+                        ensureActive()
+                        fetchImages(mangas, source)
                         val checkDuplicates = preferences.showDuplicateInLibraryItems().get()
-                        val result = createCatalogueSearchItem(
-                            source,
-                            mangas.map {
-                                GlobalSearchMangaItem(
-                                    it,
-                                    getManga.subscribeByUrlAndSource(it.url, it.source),
-                                    isDuplicate = checkDuplicates && !it.favorite &&
-                                        getManga.awaitDuplicateFavorite(it.title, it.source) != null,
-                                )
-                            },
+                        val result = SearchItemResult.Success(
+                            result = mangas,
+                            duplicateIds = mangas.filter {
+                                checkDuplicates && !it.favorite &&
+                                    getManga.awaitDuplicateFavorite(it.title, it.source) != null
+                            }.mapNotNullTo(mutableSetOf()) { it.id },
                         )
                         itemsMutex.withLock {
+                            ensureActive()
                             if (mangas.isNotEmpty() && !loadTime.containsKey(source.id)) {
                                 loadTime[source.id] = Date().time
                             }
-                            items = items
-                                .map { item -> if (item.source == result.source) result else item }
-                                .sortedWith(
-                                    compareBy(
-                                        // Bubble up sources that actually have results
-                                        { it.results.isNullOrEmpty() },
-                                        // Same as initial sort, i.e. pinned first then alphabetically
-                                        { it.source.id.toString() !in pinnedSourceIds },
-                                        { loadTime[it.source.id] ?: 0L },
-                                        { "${it.source.name.lowercase(Locale.getDefault())} (${it.source.lang})" },
-                                    ),
-                                )
+                            updateItem(source, result, pinnedSourceIds)
                         }
-                        scheduleSetItems()
                     }
                 }
             }
+        }
+    }
+
+    private fun Map<CatalogueSource, SearchItemResult>.sorted(pinnedSourceIds: Set<String>) =
+        toList().sortedWith(
+            compareBy(
+                // Bubble up sources that actually have results
+                { (_, result) -> (result as? SearchItemResult.Success)?.isEmpty != false },
+                // Same as initial sort, i.e. pinned first then alphabetically
+                { (source) -> source.id.toString() !in pinnedSourceIds },
+                { (source) -> loadTime[source.id] ?: 0L },
+                { (source) -> "${source.name.lowercase(Locale.getDefault())} (${source.lang})" },
+            ),
+        ).toMap()
+
+    private fun updateItem(source: CatalogueSource, result: SearchItemResult.Success, pinnedSourceIds: Set<String>) {
+        if (initialExtensionFilter != null && state.value.items.size == 1 && result.result.size == 1) {
+            openMangaChannel.trySend(result.result.first())
+            return
+        }
+        _state.update {
+            if (source !in it.items) return@update it
+            val items = (it.items + (source to result)).sorted(pinnedSourceIds)
+            it.copy(
+                items = items,
+                isLoadingExtension = it.isLoadingExtension && items.values.first() is SearchItemResult.Loading,
+            )
         }
     }
 
@@ -321,7 +336,7 @@ open class GlobalSearchPresenter(
 
     /**
      * If [query] is a manga URL matching an installed source, fetches that manga directly and
-     * asks the view to open it, skipping the per-source search entirely.
+     * sends it to [openManga], skipping the per-source search entirely.
      *
      * Sources implementing [ResolvableSource] (extensions-lib 1.5+) resolve the URL themselves.
      * Otherwise, [query] is run through the matching source's own [CatalogueSource.getSearchManga]
@@ -333,10 +348,7 @@ open class GlobalSearchPresenter(
      * @return true if [query] matched an installed source and is being resolved.
      */
     fun trySearchMangaByUrl(query: String): Boolean {
-        // This exact query was already matched and is being (or was already) resolved -- e.g. the
-        // presenter's initial resolution in onCreate() and the controller's onViewCreated()
-        // fallback both call this for the same initial query. Report it as handled again without
-        // starting a second, redundant resolution that could re-navigate and undo the first one.
+        // This exact query is being (or was already) resolved, a second resolution could navigate again
         if (query.isNotEmpty() && query == urlSearchQuery) return true
 
         val resolvableSource = getResolvableMangaSource(query)
@@ -345,12 +357,12 @@ open class GlobalSearchPresenter(
 
         this.query = query
         urlSearchQuery = query
-        view?.showUrlSearchLoading()
+        _state.update { it.copy(searchQuery = query, isResolvingUrl = true) }
         urlSearchJob = presenterScope.launch {
             try {
                 val (source, sManga) = if (resolvableSource != null) {
                     val resolvedManga = resolveManga(resolvableSource, query) ?: run {
-                        withUIContext { view?.onUrlSearchFailed(query) }
+                        onUrlSearchFailed(query)
                         return@launch
                     }
                     resolvableSource to resolvedManga
@@ -358,7 +370,7 @@ open class GlobalSearchPresenter(
                     val source = urlMatchingSource!!
                     val results = source.getSearchManga(1, query, source.getFilterList()).mangas
                     val resolvedManga = results.singleOrNull() ?: run {
-                        withUIContext { view?.onUrlSearchFailed(query) }
+                        onUrlSearchFailed(query)
                         return@launch
                     }
                     source to resolvedManga
@@ -367,61 +379,45 @@ open class GlobalSearchPresenter(
                 // Leave manga.initialized as-is (don't fetch details/chapters here) -- same as
                 // the normal single-result-search shortcut below, so MangaDetailsController's own
                 // presenter does the full fetch (including chapters) when it opens.
-                withUIContext { view?.openMangaFromUrl(manga) }
+                openMangaChannel.send(manga)
             } catch (e: OutOfMemoryError) {
                 throw e
             } catch (e: Throwable) {
-                withUIContext { view?.onUrlSearchFailed(query) }
+                onUrlSearchFailed(query)
             }
         }
         return true
     }
 
-    /**
-     * Initialize a list of manga.
-     *
-     * @param manga the list of manga to initialize.
-     */
-    private fun fetchImage(manga: List<Manga>, source: Source) {
-        presenterScope.launch {
-            fetchImageFlow.emit(Pair(manga, source))
-        }
+    private fun onUrlSearchFailed(query: String) {
+        _state.update { it.copy(isResolvingUrl = false) }
+        // trySearchMangaByUrl already set the query, so search() would take it as nothing to do
+        search(query, force = true)
     }
 
-    /**
-     * Subscribes to the initializer of manga details and updates the view if needed.
-     */
-    private fun initializeFetchImageSubscription() {
-        fetchImageJob?.cancel()
-        fetchImageJob = fetchImageFlow.onEach { (mangaList, source) ->
-            mangaList
-                .filter { it.thumbnail_url == null && !it.initialized }
-                .forEach {
-                    presenterScope.launchIO {
-                        try {
-                            val manga = getMangaDetails(it, source)
-                            withUIContext {
-                                view?.onMangaInitialized(source as CatalogueSource, manga)
-                            }
-                        } catch (e: OutOfMemoryError) {
-                            throw e
-                        } catch (e: Throwable) {
-                            withUIContext {
-                                view?.onMangaInitialized(source as CatalogueSource, it)
-                            }
-                        }
+    /** Fetches the details of the mangas that came without a cover. */
+    private fun fetchImages(mangas: List<Manga>, source: Source) {
+        mangas
+            .filter { it.thumbnail_url == null && !it.initialized }
+            .forEach {
+                presenterScope.launchIO {
+                    try {
+                        getMangaDetails(it, source)
+                    } catch (e: OutOfMemoryError) {
+                        throw e
+                    } catch (e: Throwable) {
+                        Logger.w(e) { "Failed to get the cover of ${it.title}" }
                     }
                 }
-        }.launchIn(presenterScope)
+            }
     }
 
     /**
      * Initializes the given manga.
      *
      * @param manga the manga to initialize.
-     * @return The initialized manga.
      */
-    private suspend fun getMangaDetails(manga: Manga, source: Source): Manga {
+    private suspend fun getMangaDetails(manga: Manga, source: Source) {
         getManga.loadDetails(manga)
         val networkManga = source.getMangaUpdate(
             manga.copy(),
@@ -432,7 +428,6 @@ open class GlobalSearchPresenter(
         manga.copyFrom(networkManga)
         manga.initialized = true
         updateManga.await(manga.toMangaUpdate())
-        return manga
     }
 
     /**
@@ -466,4 +461,37 @@ open class GlobalSearchPresenter(
         }
         return localManga
     }
+
+    @Immutable
+    data class State(
+        val searchQuery: String = "",
+        val sourceFilter: SourceFilter = SourceFilter.All,
+        val onlyShowHasResults: Boolean = false,
+        val items: Map<CatalogueSource, SearchItemResult> = emptyMap(),
+        val isResolvingUrl: Boolean = false,
+        val isLoadingExtension: Boolean = false,
+    ) {
+        val filteredItems = items.filter { (_, result) -> result.isVisible(onlyShowHasResults) }
+        val isLoading = items.any { (_, result) -> result is SearchItemResult.Loading }
+    }
+}
+
+enum class SourceFilter {
+    All,
+    PinnedOnly,
+}
+
+sealed interface SearchItemResult {
+    data object Loading : SearchItemResult
+
+    data class Success(
+        val result: List<Manga>,
+        val duplicateIds: Set<Long> = emptySet(),
+    ) : SearchItemResult {
+        val isEmpty: Boolean
+            get() = result.isEmpty()
+    }
+
+    fun isVisible(onlyShowHasResults: Boolean): Boolean =
+        !onlyShowHasResults || (this is Success && !isEmpty)
 }
