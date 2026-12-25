@@ -66,6 +66,7 @@ internal fun LegacyText(
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
     includeFontPadding: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
     val density = LocalDensity.current
     val fontSizePx = with(density) { style.fontSize.toPx() }.roundToInt()
@@ -84,7 +85,7 @@ internal fun LegacyText(
                 bottom = (if (includeFontPadding) metrics.bottom else metrics.descent).toDp(),
             ),
             color = color,
-            overflow = TextOverflow.Ellipsis,
+            overflow = overflow,
             maxLines = maxLines,
             style = style.copy(
                 fontSize = fontSizePx.toSp(),
@@ -112,4 +113,5 @@ internal fun LegacyText(
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
     includeFontPadding: Boolean = true,
-) = LegacyText(AnnotatedString(text), style, color, modifier, maxLines, includeFontPadding)
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) = LegacyText(AnnotatedString(text), style, color, modifier, maxLines, includeFontPadding, overflow)
