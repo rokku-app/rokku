@@ -91,6 +91,7 @@ fun MigrationConfigScreenSheet(
         sheetState = sheetState,
         shape = RectangleShape,
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
