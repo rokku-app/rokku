@@ -57,15 +57,18 @@ class LegacySearchAppBarState(
     private val listState: LazyListState,
     internal val statusBarHeight: Int,
     internal val toolbarHeight: Int,
+    internal val expanded: Boolean,
 ) {
     internal var bigTitleHeight by mutableIntStateOf(0)
     internal var offset by mutableFloatStateOf(0f)
-    internal var floating by mutableStateOf(false)
+    internal var floating by mutableStateOf(!expanded)
 
-    val height: Int get() = statusBarHeight + toolbarHeight * 2 + bigTitleHeight
+    private val titleHeight: Int get() = if (expanded) bigTitleHeight + toolbarHeight else 0
+
+    val height: Int get() = statusBarHeight + titleHeight + toolbarHeight
 
     /** Offset that leaves only the search card, in the place of the toolbar. */
-    private val cardOnlyOffset: Float get() = -(bigTitleHeight + toolbarHeight).toFloat()
+    private val cardOnlyOffset: Float get() = -titleHeight.toFloat()
 
     internal val toolbarAlpha: Float
         get() = ((toolbarHeight + toolbarTranslation + offset) / toolbarHeight).coerceIn(0f, 1f)
@@ -95,6 +98,7 @@ class LegacySearchAppBarState(
         } else {
             (offset + delta).coerceIn(-height.toFloat(), cardOnlyOffset)
         }
+        if (!expanded) return
         if (toolbarAlpha > 0.025f) {
             floating = false
         } else if (offset <= -height || !listState.isScrollInProgress) {
@@ -118,24 +122,24 @@ class LegacySearchAppBarState(
 }
 
 @Composable
-fun rememberLegacySearchAppBarState(listState: LazyListState): LegacySearchAppBarState {
+fun rememberLegacySearchAppBarState(listState: LazyListState, expanded: Boolean): LegacySearchAppBarState {
     val density = LocalDensity.current
     val statusBarHeight = WindowInsets.statusBars.getTop(density)
-    val state = remember(listState, density, statusBarHeight) {
-        LegacySearchAppBarState(listState, statusBarHeight, with(density) { 56.dp.roundToPx() })
+    val state = remember(listState, density, statusBarHeight, expanded) {
+        LegacySearchAppBarState(listState, statusBarHeight, with(density) { 56.dp.roundToPx() }, expanded)
     }
     LaunchedEffect(state) { state.followList() }
     return state
 }
 
-/** The expanded View toolbar with a search card below the title. */
+/** The View toolbar with a search card, below the title when it is expanded. */
 @Composable
 fun LegacySearchAppBar(
     title: String,
     state: LegacySearchAppBarState,
     contentColor: Color,
-    navigationIcon: @Composable () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
     searchCard: @Composable RowScope.(floating: Boolean) -> Unit,
 ) {
     val floating = state.floating
@@ -147,51 +151,53 @@ fun LegacySearchAppBar(
     ) {
         val density = LocalDensity.current
         with(density) { Spacer(Modifier.height(state.statusBarHeight.toDp())) }
-        Box(
-            modifier = Modifier
-                .zIndex(1f)
-                .fillMaxWidth()
-                .height(56.dp)
-                .graphicsLayer {
-                    translationY = state.toolbarTranslation
-                    alpha = state.toolbarAlpha
-                },
-        ) {
-            if (!floating) {
-                Row(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .padding(start = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    navigationIcon()
-                    LegacyText(
-                        text = title,
+        if (state.expanded) {
+            Box(
+                modifier = Modifier
+                    .zIndex(1f)
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .graphicsLayer {
+                        translationY = state.toolbarTranslation
+                        alpha = state.toolbarAlpha
+                    },
+            ) {
+                if (!floating) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 4.dp)
-                            .graphicsLayer {
-                                alpha = ((0.05f - state.bigTitleAlpha) * 2).coerceIn(0f, 1f)
-                            },
-                        style = LegacyPreferenceStyle.appBarTitle,
-                        color = contentColor,
-                        maxLines = 1,
-                    )
-                    actions()
+                            .matchParentSize()
+                            .padding(start = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        navigationIcon()
+                        LegacyText(
+                            text = title,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 4.dp)
+                                .graphicsLayer {
+                                    alpha = ((0.05f - state.bigTitleAlpha) * 2).coerceIn(0f, 1f)
+                                },
+                            style = LegacyPreferenceStyle.appBarTitle,
+                            color = contentColor,
+                            maxLines = 1,
+                        )
+                        actions()
+                    }
                 }
             }
+            LegacyText(
+                text = title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { state.bigTitleHeight = it.height }
+                    .graphicsLayer { alpha = state.bigTitleAlpha.coerceIn(0f, 1f) }
+                    .padding(start = 16.dp, top = 52.dp, end = 12.dp, bottom = 12.dp),
+                style = LegacyPreferenceStyle.largeAppBarTitle,
+                color = contentColor,
+                maxLines = 2,
+            )
         }
-        LegacyText(
-            text = title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onSizeChanged { state.bigTitleHeight = it.height }
-                .graphicsLayer { alpha = state.bigTitleAlpha.coerceIn(0f, 1f) }
-                .padding(start = 16.dp, top = 52.dp, end = 12.dp, bottom = 12.dp),
-            style = LegacyPreferenceStyle.largeAppBarTitle,
-            color = contentColor,
-            maxLines = 2,
-        )
         SearchCardSurface(floating = floating) { searchCard(floating) }
     }
 }

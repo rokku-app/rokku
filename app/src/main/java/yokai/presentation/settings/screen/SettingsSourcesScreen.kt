@@ -3,11 +3,8 @@ package yokai.presentation.settings.screen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,16 +13,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,12 +58,13 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import uy.kohesive.injekt.injectLazy
 import yokai.i18n.MR
 import yokai.presentation.AppBarType
-import yokai.presentation.component.LEGACY_SEARCH_TEXT_ALPHA
+import yokai.presentation.component.LegacyBackButton
+import yokai.presentation.component.LegacyClearButton
 import yokai.presentation.component.LegacyRadioMenu
 import yokai.presentation.component.LegacySearchAppBar
+import yokai.presentation.component.LegacySearchCard
 import yokai.presentation.component.LegacySearchTextField
 import yokai.presentation.component.ToolTipButton
-import yokai.presentation.component.legacySearchTextStyle
 import yokai.presentation.component.legacyToolbarIconColor
 import yokai.presentation.component.preference.LegacyPreferenceStyle
 import yokai.presentation.component.preference.LegacyText
@@ -81,7 +75,6 @@ import yokai.presentation.component.rememberLegacySearchAppBarState
 import yokai.presentation.core.drawVerticalScrollbar
 import yokai.presentation.settings.SettingsScaffold
 import yokai.util.Screen
-import yokai.util.clickableNoIndication
 
 class SettingsSourcesScreen : Screen() {
 
@@ -180,7 +173,7 @@ class SettingsSourcesScreen : Screen() {
             LocalBackPress provides if (isSearching) ::closeSearch else onBackPress,
         ) {
             if (useLargeAppBar) {
-                val appBarState = rememberLegacySearchAppBarState(listState)
+                val appBarState = rememberLegacySearchAppBarState(listState, expanded = true)
                 Scaffold { innerPadding ->
                     Box {
                         list(
@@ -194,10 +187,10 @@ class SettingsSourcesScreen : Screen() {
                             title = stringResource(MR.strings.filter),
                             state = appBarState,
                             contentColor = legacyToolbarIconColor(),
-                            navigationIcon = { BackButton(onClick = onBackPress) },
+                            navigationIcon = { LegacyBackButton(onClick = onBackPress) },
                             actions = { sortAction() },
                         ) { floating ->
-                            SearchCard(
+                            LegacySearchCard(
                                 query = query,
                                 onQueryChange = { query = it },
                                 isSearching = isSearching,
@@ -222,7 +215,7 @@ class SettingsSourcesScreen : Screen() {
                                 buttonClicked = { isSearching = true },
                             )
                         } else if (query.isNotEmpty()) {
-                            ClearButton(onClick = { query = "" })
+                            LegacyClearButton(onClick = { query = "" })
                         }
                         sortAction()
                     },
@@ -266,76 +259,6 @@ private fun SortAction(sorting: SourcesSort, onSelect: (SourcesSort) -> Unit) {
             onDismissRequest = { expanded = false },
         )
     }
-}
-
-@Composable
-private fun RowScope.SearchCard(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    isSearching: Boolean,
-    onSearch: () -> Unit,
-    onClose: () -> Unit,
-    onBackPress: (() -> Unit)?,
-    actions: @Composable () -> Unit,
-) {
-    if (isSearching) {
-        BackButton(onClick = onClose, alpha = LEGACY_SEARCH_TEXT_ALPHA, modifier = Modifier.padding(start = 4.dp))
-        LegacySearchTextField(
-            query = query,
-            onQueryChange = onQueryChange,
-            hint = stringResource(MR.strings.search),
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 20.dp),
-        )
-        if (query.isNotEmpty()) {
-            ClearButton(onClick = { onQueryChange("") }, modifier = Modifier.padding(end = 4.dp))
-        }
-    } else {
-        if (onBackPress != null) {
-            BackButton(onClick = onBackPress, modifier = Modifier.padding(start = 4.dp))
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                modifier = Modifier.padding(start = 16.dp, end = 12.dp),
-                tint = legacyToolbarIconColor(),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clickableNoIndication(remember { MutableInteractionSource() }, onClick = onSearch)
-                .padding(start = 4.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(text = stringResource(MR.strings.search), style = legacySearchTextStyle(), maxLines = 1)
-        }
-        actions()
-    }
-}
-
-@Composable
-private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier, alpha: Float = 1f) {
-    ToolTipButton(
-        toolTipLabel = stringResource(MR.strings.back),
-        modifier = modifier,
-        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-        enabledTint = legacyToolbarIconColor().copy(alpha = alpha),
-        buttonClicked = onClick,
-    )
-}
-
-@Composable
-private fun ClearButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    ToolTipButton(
-        toolTipLabel = stringResource(MR.strings.clear),
-        modifier = modifier,
-        icon = Icons.Outlined.Close,
-        enabledTint = legacyToolbarIconColor(),
-        buttonClicked = onClick,
-    )
 }
 
 @Composable
