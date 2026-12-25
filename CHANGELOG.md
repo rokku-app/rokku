@@ -40,6 +40,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
+- Fixed extensions being marked as obsolete while their repo was unreachable, and staying that way until the app was restarted
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before

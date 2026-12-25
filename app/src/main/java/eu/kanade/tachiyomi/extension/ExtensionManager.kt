@@ -112,6 +112,8 @@ class ExtensionManager(
     private val _availableExtensionsFlow = MutableStateFlow(emptyList<Extension.Available>())
     val availableExtensionsFlow = _availableExtensionsFlow.asStateFlow()
 
+    private var isAvailableListComplete = false
+
     private var availableSources = hashMapOf<Long, Extension.AvailableSource>()
 
     private val _untrustedExtensionsFlow = MutableStateFlow(emptyList<Extension.Untrusted>())
@@ -191,7 +193,7 @@ class ExtensionManager(
      * Finds the available extensions in the [api] and updates [availableExtensionsFlow].
      */
     suspend fun findAvailableExtensions() {
-        val extensions: List<Extension.Available> = try {
+        val (extensions, isComplete) = try {
             api.findExtensions()
         } catch (e: Exception) {
             Logger.e(e) { "Failed to find available extensions" }
@@ -200,6 +202,7 @@ class ExtensionManager(
 
         enableAdditionalSubLanguages(extensions)
 
+        isAvailableListComplete = isComplete
         _availableExtensionsFlow.value = extensions.distinctBy { it.pkgName }
         updatedInstalledExtensionsStatuses(extensions)
         setupAvailableSourcesMap()
@@ -277,37 +280,11 @@ class ExtensionManager(
             preferences.extensionUpdatesCount().set(0)
             return
         }
-        val mutInstalledExtensions = installedExtensionsFlow.value.toMutableList()
-        var changed = false
-        var hasUpdateCount = 0
-        for ((index, installedExt) in mutInstalledExtensions.withIndex()) {
-            val pkgName = installedExt.pkgName
-            val availableExt = availableExtensions.find { it.pkgName == pkgName }
-
-            if (availableExt == null != installedExt.isObsolete) {
-                mutInstalledExtensions[index] = installedExt.copy(isObsolete = true)
-                changed = true
-            }
-            if (availableExt != null) {
-                val hasUpdate = installedExt.updateExists(availableExt)
-                if (installedExt.hasUpdate != hasUpdate) {
-                    mutInstalledExtensions[index] = installedExt.copy(
-                        hasUpdate = hasUpdate,
-                        repoUrl = availableExt.repoUrl,
-                        apkUrl = availableExt.apkUrl,
-                    )
-                    hasUpdateCount++
-                } else {
-                    mutInstalledExtensions[index] = installedExt.copy(
-                        repoUrl = availableExt.repoUrl,
-                        apkUrl = availableExt.apkUrl,
-                    )
-                }
-                changed = true
-            }
-        }
-        if (changed) {
-            _installedExtensionsFlow.value = mutInstalledExtensions
+        _installedExtensionsFlow.value = installedExtensionsFlow.value.map { installedExt ->
+            installedExt.withAvailable(
+                availableExtensions.find { it.pkgName == installedExt.pkgName },
+                isAvailableListComplete,
+            )
         }
         preferences.extensionUpdatesCount().set(installedExtensionsFlow.value.count { it.hasUpdate })
     }
@@ -512,8 +489,8 @@ class ExtensionManager(
         return if (updateExists()) copy(hasUpdate = true) else this
     }
 
-    private fun Extension.Installed.updateExists(availableExtension: Extension.Available? = null): Boolean {
-        val availableExt = availableExtension ?: availableExtensionsFlow.value.find { it.pkgName == pkgName }
+    private fun Extension.Installed.updateExists(): Boolean {
+        val availableExt = availableExtensionsFlow.value.find { it.pkgName == pkgName }
             ?: return false
 
         return (availableExt.versionCode > versionCode || availableExt.libVersion > libVersion)
@@ -552,4 +529,27 @@ class ExtensionManager(
                 prefs == BasePreferences.ExtensionInstaller.PRIVATE
         }
     }
+}
+
+/**
+ * Updates the status that comes from the repos.
+ *
+ * @param availableExt this extension in the repos, if any of them has it.
+ * @param isListComplete whether every repo answered. Otherwise a missing extension may just be from
+ * the one that didn't.
+ */
+internal fun Extension.Installed.withAvailable(
+    availableExt: Extension.Available?,
+    isListComplete: Boolean,
+): Extension.Installed = when {
+    availableExt != null -> copy(
+        hasUpdate = availableExt.versionCode > versionCode || availableExt.libVersion > libVersion,
+        isObsolete = false,
+        repoUrl = availableExt.repoUrl,
+        apkUrl = availableExt.apkUrl,
+    )
+
+    isListComplete -> copy(isObsolete = true)
+
+    else -> this
 }

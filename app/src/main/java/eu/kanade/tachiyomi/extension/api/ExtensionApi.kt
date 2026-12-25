@@ -29,29 +29,37 @@ import yokai.domain.extension.repo.interactor.GetExtensionRepo
 import yokai.domain.extension.repo.interactor.UpdateExtensionRepo
 import yokai.domain.extension.repo.model.ExtensionRepo
 
+/**
+ * @property isComplete whether every repo answered, so an extension missing from the list is really gone.
+ */
+internal data class AvailableExtensions(
+    val extensions: List<Extension.Available>,
+    val isComplete: Boolean,
+)
+
 internal class ExtensionApi {
 
     private val networkService: NetworkHelper by injectLazy()
     private val getExtensionRepo: GetExtensionRepo by injectLazy()
     private val updateExtensionRepo: UpdateExtensionRepo by injectLazy()
 
-    suspend fun findExtensions(): List<Extension.Available> {
+    suspend fun findExtensions(): AvailableExtensions {
         return withIOContext {
-            getExtensionRepo.getAll()
+            val results = getExtensionRepo.getAll()
                 .map { async { getExtensions(it) } }
                 .awaitAll()
-                .flatten()
+            AvailableExtensions(results.filterNotNull().flatten(), isComplete = results.none { it == null })
         }
     }
 
-    private suspend fun getExtensions(repo: ExtensionRepo): List<Extension.Available> {
+    private suspend fun getExtensions(repo: ExtensionRepo): List<Extension.Available>? {
         val current = if (repo.indexUrl == null) updateExtensionRepo.await(repo) ?: repo else repo
         val extensions = fetchExtensionsOrNull(current)
             // The saved index may have moved, as Keiyoushi's did when it dropped repo.json
             ?: updateExtensionRepo.await(current)
                 ?.takeIf { it.indexUrl != current.indexUrl || it.isLegacy != current.isLegacy }
                 ?.let { fetchExtensionsOrNull(it) }
-            ?: return emptyList()
+            ?: return null
         return extensions.filter { it.libVersion in ExtensionLoader.SUPPORTED_LIB_VERSIONS }
     }
 
@@ -110,7 +118,7 @@ internal class ExtensionApi {
 
     suspend fun checkForUpdates(context: Context, prefetchedExtensions: List<Extension.Available>? = null): List<Extension.Available> {
         return withIOContext {
-            val extensions = prefetchedExtensions ?: findExtensions()
+            val extensions = prefetchedExtensions ?: findExtensions().extensions
 
             // Update extension repo details
             updateExtensionRepo.awaitAll()
