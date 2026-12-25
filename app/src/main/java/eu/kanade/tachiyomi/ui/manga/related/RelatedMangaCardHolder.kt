@@ -8,7 +8,6 @@ import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.ui.base.holder.BaseFlexibleViewHolder
 import yokai.domain.manga.models.MangaCover
 import yokai.domain.manga.models.cover
-import yokai.presentation.manga.components.MangaComfortableGridItem
 import yokai.presentation.manga.components.MangaCompactGridItem
 import yokai.presentation.theme.YokaiTheme
 
@@ -25,23 +24,13 @@ class RelatedMangaCardHolder(private val view: ComposeView, private val adapter:
         }
         view.setContent {
             YokaiTheme {
-                if (adapter.compact) {
-                    MangaCompactGridItem(
-                        coverData = cover,
-                        title = title,
-                        isSelected = cover.inLibrary,
-                        showOutline = adapter.showOutlines,
-                        inLibrary = cover.inLibrary,
-                    )
-                } else {
-                    MangaComfortableGridItem(
-                        coverData = cover,
-                        title = title,
-                        isSelected = cover.inLibrary,
-                        showOutline = adapter.showOutlines,
-                        inLibrary = cover.inLibrary,
-                    )
-                }
+                MangaCompactGridItem(
+                    coverData = cover,
+                    title = title,
+                    isSelected = cover.inLibrary,
+                    showOutline = adapter.showOutlines,
+                    inLibrary = cover.inLibrary,
+                )
             }
         }
     }

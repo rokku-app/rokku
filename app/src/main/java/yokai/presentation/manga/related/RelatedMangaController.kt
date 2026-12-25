@@ -1,27 +1,16 @@
 package yokai.presentation.manga.related
 
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.os.bundleOf
-import androidx.core.view.isVisible
-import androidx.recyclerview.widget.GridLayoutManager
-import eu.kanade.tachiyomi.databinding.RelatedMangaControllerBinding
-import eu.kanade.tachiyomi.domain.manga.models.Manga
-import eu.kanade.tachiyomi.ui.base.SmallToolbarInterface
-import eu.kanade.tachiyomi.ui.base.controller.BaseCoroutineController
+import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
-import eu.kanade.tachiyomi.ui.manga.related.RelatedMangaCardAdapter
-import eu.kanade.tachiyomi.ui.manga.related.RelatedMangaCardItem
-import eu.kanade.tachiyomi.util.view.liftAppbarWith
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
-import yokai.i18n.MR
-import yokai.util.lang.getString
 
-class RelatedMangaController(bundle: Bundle) :
-    BaseCoroutineController<RelatedMangaControllerBinding, RelatedMangaPresenter>(bundle),
-    RelatedMangaCardAdapter.OnMangaClickListener,
-    SmallToolbarInterface {
+class RelatedMangaController(bundle: Bundle) : BaseComposeController(bundle) {
 
     constructor(mangaId: Long, mangaTitle: String, mangaIds: List<Long>, needsFetch: Boolean = false) : this(
         bundleOf(
@@ -32,54 +21,28 @@ class RelatedMangaController(bundle: Bundle) :
         ),
     )
 
-    override val presenter = RelatedMangaPresenter(
+    // Both outlive the view, which is gone while a manga opened from here is on screen.
+    private val presenter = RelatedMangaPresenter(
         mangaId = args.getLong(MANGA_ID),
         initialMangaIds = args.getLongArray(MANGA_IDS)?.toList().orEmpty(),
         needsFetch = args.getBoolean(NEEDS_FETCH),
-    )
+    ).also { it.onCreate() }
+    private val gridState = LazyGridState()
 
-    private var adapter: RelatedMangaCardAdapter? = null
-
-    override fun createBinding(inflater: LayoutInflater) = RelatedMangaControllerBinding.inflate(inflater)
-
-    override fun getTitle(): String? = args.getString(MANGA_TITLE)
-
-    override fun onViewCreated(view: View) {
-        super.onViewCreated(view)
-        binding.sectionTitle.text = activity?.getString(MR.strings.related_mangas_site_suggestions)
-        binding.sectionTitle.isVisible = true
-        binding.sectionDividerTop.isVisible = true
-        binding.sectionDividerBottom.isVisible = true
-        val cardAdapter = RelatedMangaCardAdapter(this)
-        adapter = cardAdapter
-        binding.recycler.layoutManager = GridLayoutManager(view.context, 3)
-        binding.recycler.adapter = cardAdapter
-
-        // padView = false pads the whole screen root once (header block + recycler together)
-        // instead of the recycler alone - the header block sits above the recycler here, so
-        // giving the recycler its own top margin on top of that would double-count the inset.
-        liftAppbarWith(binding.recycler, padView = false)
+    @Composable
+    override fun ScreenContent() {
+        val state by presenter.state.collectAsState()
+        RelatedMangaScreen(
+            title = args.getString(MANGA_TITLE).orEmpty(),
+            state = state,
+            gridState = gridState,
+            onMangaClick = { router.pushController(MangaDetailsController(it, true).withFadeTransaction()) },
+        )
     }
 
-    override fun onDestroyView(view: View) {
-        adapter = null
-        super.onDestroyView(view)
-    }
-
-    fun setMangas(mangas: List<Manga>) {
-        adapter?.updateDataSet(mangas.map { RelatedMangaCardItem(it) })
-    }
-
-    fun setLoading(isLoading: Boolean) {
-        binding.progress.isVisible = isLoading
-    }
-
-    fun setNoResultsFound(found: Boolean) {
-        binding.noResults.isVisible = found
-    }
-
-    override fun onMangaClick(manga: Manga) {
-        router.pushController(MangaDetailsController(manga, true).withFadeTransaction())
+    override fun onDestroy() {
+        super.onDestroy()
+        presenter.onDestroy()
     }
 
     companion object {

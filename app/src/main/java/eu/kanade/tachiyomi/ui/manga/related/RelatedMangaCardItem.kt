@@ -20,16 +20,11 @@ class RelatedMangaCardItem(val manga: Manga) : AbstractFlexibleItem<RelatedManga
 
     override fun createViewHolder(view: View, adapter: FlexibleAdapter<IFlexible<RecyclerView.ViewHolder>>): RelatedMangaCardHolder {
         val composeView = view as ComposeView
-        val relatedAdapter = adapter as RelatedMangaCardAdapter
-        // The compact carousel is a horizontal list (needs a fixed item width), while the
-        // standalone Suggestions screen is a grid (each item should fill its column). Margins
-        // match BrowseSourceItem's own grid ComposeView for the same spacing app-wide.
-        composeView.layoutParams = if (relatedAdapter.compact) {
-            ViewGroup.MarginLayoutParams(112.dpToPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-        } else {
-            ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }.apply { setMargins(4.dpToPx) }
-        return RelatedMangaCardHolder(composeView, relatedAdapter)
+        // The carousel is a horizontal list, which needs a fixed item width. The margins match
+        // BrowseSourceItem's own grid ComposeView for the same spacing app-wide.
+        composeView.layoutParams = ViewGroup.MarginLayoutParams(112.dpToPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(4.dpToPx) }
+        return RelatedMangaCardHolder(composeView, adapter as RelatedMangaCardAdapter)
     }
 
     override fun bindViewHolder(

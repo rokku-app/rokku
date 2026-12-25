@@ -1,5 +1,6 @@
 package yokai.presentation.manga.related
 
+import androidx.compose.runtime.Immutable
 import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.data.database.models.create
 import eu.kanade.tachiyomi.domain.manga.models.Manga
@@ -10,8 +11,10 @@ import eu.kanade.tachiyomi.ui.manga.MangaDetailsPresenter.Companion.MAX_RELATED_
 import eu.kanade.tachiyomi.util.system.e
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.w
-import eu.kanade.tachiyomi.util.system.withUIContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import uy.kohesive.injekt.injectLazy
 import yokai.domain.manga.interactor.GetManga
 import yokai.domain.manga.interactor.GetRelatedMangaCache
@@ -25,6 +28,9 @@ class RelatedMangaPresenter(
     private val needsFetch: Boolean,
 ) : BaseCoroutinePresenter<RelatedMangaController>() {
 
+    private val _state = MutableStateFlow(State())
+    val state = _state.asStateFlow()
+
     private val getManga: GetManga by injectLazy()
     private val insertManga: InsertManga by injectLazy()
     private val sourceManager: SourceManager by injectLazy()
@@ -36,15 +42,19 @@ class RelatedMangaPresenter(
         if (needsFetch) {
             fetchFromSource()
         } else {
-            presenterScope.launchIO {
-                // Subscribed (rather than a one-shot fetch) so favorite/library status shown on each
-                // card stays in sync if it changes elsewhere while this screen is open.
-                getManga.subscribeAll().collectLatest { allMangas ->
-                    val byId = allMangas.associateBy { it.id }
-                    val mangas = initialMangaIds.mapNotNull { byId[it] }
-                    withUIContext { view?.setMangas(mangas) }
-                }
-            }
+            presenterScope.launchIO { observe(initialMangaIds) }
+        }
+    }
+
+    /**
+     * Subscribed (rather than a one-shot fetch) so favorite/library status shown on each
+     * card stays in sync if it changes elsewhere while this screen is open.
+     */
+    private suspend fun observe(mangaIds: List<Long>) {
+        getManga.subscribeAll().collectLatest { allMangas ->
+            val byId = allMangas.associateBy { it.id }
+            val mangas = mangaIds.mapNotNull { byId[it] }
+            _state.update { it.copy(mangas = mangas) }
         }
     }
 
@@ -57,18 +67,15 @@ class RelatedMangaPresenter(
         presenterScope.launchIO {
             val cachedIds = getRelatedMangaCache.await(mangaId)
             if (cachedIds != null) {
-                val cached = cachedIds.mapNotNull { getManga.awaitById(it) }
-                withUIContext {
-                    view?.setMangas(cached)
-                    view?.setNoResultsFound(cached.isEmpty())
-                }
+                _state.update { it.copy(noResults = cachedIds.isEmpty()) }
+                observe(cachedIds)
                 return@launchIO
             }
 
-            val manga = getManga.awaitById(mangaId) ?: return@launchIO withUIContext { view?.setLoading(false) }
+            val manga = getManga.awaitById(mangaId) ?: return@launchIO
             val currentSource = sourceManager.getOrStub(manga.source)
 
-            withUIContext { view?.setLoading(true) }
+            _state.update { it.copy(isLoading = true) }
 
             val skipLewdFilter = manga.isLewd()
             val seenUrls = HashSet<String>()
@@ -87,7 +94,7 @@ class RelatedMangaPresenter(
                     newOnes.forEach { seenUrls.add(it.url) }
                     val converted = newOnes.map { networkToLocalManga(it, currentSource.id) }
                     results.addAll(converted)
-                    withUIContext { view?.setMangas(results.toList()) }
+                    _state.update { it.copy(mangas = results.toList()) }
                 }
             } catch (e: Exception) {
                 errors.add(e)
@@ -100,11 +107,9 @@ class RelatedMangaPresenter(
                     }
                 }
                 setRelatedMangaCache.await(mangaId, results.mapNotNull { it.id })
-                withUIContext {
-                    view?.setLoading(false)
-                    view?.setNoResultsFound(results.isEmpty())
-                }
+                _state.update { it.copy(isLoading = false, noResults = results.isEmpty()) }
             }
+            observe(results.mapNotNull { it.id })
         }
     }
 
@@ -124,4 +129,11 @@ class RelatedMangaPresenter(
         }
         return localManga
     }
+
+    @Immutable
+    data class State(
+        val mangas: List<Manga> = emptyList(),
+        val isLoading: Boolean = false,
+        val noResults: Boolean = false,
+    )
 }
