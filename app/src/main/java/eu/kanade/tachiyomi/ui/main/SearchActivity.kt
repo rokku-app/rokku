@@ -41,7 +41,7 @@ class SearchActivity : MainActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding.toolbar.navigationIcon = backDrawable
-        binding.toolbar.setNavigationOnClickListener { popToRoot() }
+        binding.toolbar.setNavigationOnClickListener { navigateUp() }
         binding.searchToolbar.setNavigationOnClickListener {
             val rootSearchController = router.backstack.lastOrNull()?.controller
             if ((
@@ -51,7 +51,7 @@ class SearchActivity : MainActivity() {
             ) {
                 binding.searchToolbar.menu.findItem(R.id.action_search)?.expandActionView()
             } else {
-                popToRoot()
+                navigateUp()
             }
         }
         (router.backstack.lastOrNull()?.controller as? BaseLegacyController<*>)?.setTitle()
@@ -74,7 +74,7 @@ class SearchActivity : MainActivity() {
         }
     }
 
-    private fun popToRoot() {
+    fun navigateUp() {
         if (intentShouldGoBack()) {
             onBackPressedDispatcher.onBackPressed()
         } else if (!router.handleBack()) {
