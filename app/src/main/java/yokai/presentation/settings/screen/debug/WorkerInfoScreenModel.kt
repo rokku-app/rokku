@@ -1,11 +1,12 @@
-package eu.kanade.tachiyomi.ui.setting.controllers.debug
+package yokai.presentation.settings.screen.debug
 
 import android.app.Application
 import androidx.lifecycle.asFlow
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
-import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
+import cafe.adriel.voyager.core.model.ScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.tachiyomi.util.lang.toDateTimestampString
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -18,7 +19,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-class WorkerInfoPresenter : BaseCoroutinePresenter<WorkerInfoController>() {
+class WorkerInfoScreenModel : ScreenModel {
     private val workManager by lazy { WorkManager.getInstance(Injekt.get<Application>()) }
 
     val finished by lazy {
@@ -32,7 +33,7 @@ class WorkerInfoPresenter : BaseCoroutinePresenter<WorkerInfoController>() {
             )
             .asFlow()
             .map(::constructString)
-            .stateIn(presenterScope, SharingStarted.WhileSubscribed(), "")
+            .stateIn(screenModelScope, SharingStarted.WhileSubscribed(), "")
     }
 
     val running by lazy {
@@ -40,7 +41,7 @@ class WorkerInfoPresenter : BaseCoroutinePresenter<WorkerInfoController>() {
             .getWorkInfosLiveData(WorkQuery.fromStates(WorkInfo.State.RUNNING))
             .asFlow()
             .map(::constructString)
-            .stateIn(presenterScope, SharingStarted.WhileSubscribed(), "")
+            .stateIn(screenModelScope, SharingStarted.WhileSubscribed(), "")
     }
 
     val enqueued by lazy {
@@ -48,7 +49,7 @@ class WorkerInfoPresenter : BaseCoroutinePresenter<WorkerInfoController>() {
             .getWorkInfosLiveData(WorkQuery.fromStates(WorkInfo.State.ENQUEUED))
             .asFlow()
             .map(::constructString)
-            .stateIn(presenterScope, SharingStarted.WhileSubscribed(), "")
+            .stateIn(screenModelScope, SharingStarted.WhileSubscribed(), "")
     }
 
     private fun constructString(list: List<WorkInfo>) = buildString {

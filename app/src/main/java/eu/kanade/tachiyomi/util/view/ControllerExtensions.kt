@@ -823,21 +823,23 @@ fun Controller.openInBrowser(url: String?) {
 }
 
 fun Controller.copyToClipboard(content: String, label: String?, useToast: Boolean): Snackbar? {
+    if (activity == null) return null
+    return view?.copyToClipboard(content, label, useToast)
+}
+
+fun View.copyToClipboard(content: String, label: String?, useToast: Boolean): Snackbar? {
     if (content.isBlank()) return null
 
-    val activity = activity ?: return null
-    val view = view ?: return null
-
-    val clipboard = activity.getSystemService(ClipboardManager::class.java)
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(label, content))
 
     label ?: return null
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return null
     return if (useToast) {
-        activity.toast(view.context.getString(MR.strings._copied_to_clipboard, label))
+        context.toast(context.getString(MR.strings._copied_to_clipboard, label))
         null
     } else {
-        view.snack(view.context.getString(MR.strings._copied_to_clipboard, label))
+        snack(context.getString(MR.strings._copied_to_clipboard, label))
     }
 }
 
