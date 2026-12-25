@@ -130,6 +130,9 @@ sealed class Preference {
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (newValue: Set<String>) -> Boolean = { true },
 
+            /** Label of an entry shown last that is always checked and is not part of the stored value. */
+            val alwaysSelectedEntry: String? = null,
+
             val entries: ImmutableMap<String, String>,
         ) : PreferenceItem<Set<String>>()
 

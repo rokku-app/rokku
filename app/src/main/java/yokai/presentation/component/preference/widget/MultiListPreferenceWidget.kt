@@ -58,6 +58,16 @@ fun MultiSelectListPreferenceWidget(
                             )
                         }
                     }
+                    if (preference.alwaysSelectedEntry != null) {
+                        item {
+                            LabeledCheckbox(
+                                label = preference.alwaysSelectedEntry,
+                                checked = true,
+                                onCheckedChange = {},
+                                enabled = false,
+                            )
+                        }
+                    }
                 }
             },
             properties = DialogProperties(
