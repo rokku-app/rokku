@@ -9,10 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.icerock.moko.resources.compose.stringResource
+import eu.kanade.tachiyomi.R
 import yokai.i18n.MR
 import yokai.presentation.component.preference.LegacyText
 
@@ -40,7 +42,24 @@ internal fun DuplicateBadge(showOutline: Boolean, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun BrowseBadge(text: String, color: Color, showOutline: Boolean, modifier: Modifier) {
+internal fun TotalChaptersBadge(chapterCount: Int, showOutline: Boolean, modifier: Modifier = Modifier) {
+    BrowseBadge(
+        text = chapterCount.toString(),
+        color = colorResource(R.color.total_badge),
+        showOutline = showOutline,
+        modifier = modifier,
+        textColor = colorResource(R.color.total_badge_text),
+    )
+}
+
+@Composable
+private fun BrowseBadge(
+    text: String,
+    color: Color,
+    showOutline: Boolean,
+    modifier: Modifier,
+    textColor: Color = MaterialTheme.colorScheme.onSecondary,
+) {
     Surface(
         modifier = modifier,
         shape = BadgeShape,
@@ -52,7 +71,7 @@ private fun BrowseBadge(text: String, color: Color, showOutline: Boolean, modifi
             text = text,
             modifier = Modifier.padding(horizontal = 5.dp),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = TextUnit.Unspecified),
-            color = MaterialTheme.colorScheme.onSecondary,
+            color = textColor,
             maxLines = 1,
         )
     }
