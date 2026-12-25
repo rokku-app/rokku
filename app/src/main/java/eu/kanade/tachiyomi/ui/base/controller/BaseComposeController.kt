@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import eu.kanade.tachiyomi.ui.main.SearchActivity
 import eu.kanade.tachiyomi.util.compose.LocalBackPress
 import eu.kanade.tachiyomi.util.compose.LocalDialogHostState
 import eu.kanade.tachiyomi.util.compose.LocalRouter
@@ -37,7 +38,7 @@ abstract class BaseComposeController(bundle: Bundle? = null) :
                 YokaiTheme {
                     CompositionLocalProvider(
                         LocalDialogHostState provides dialogHostState,
-                        LocalBackPress provides router::handleBack,
+                        LocalBackPress provides ::navigateUp,
                         LocalRouter provides router,
                     ) {
                         ScreenContent()
@@ -49,4 +50,9 @@ abstract class BaseComposeController(bundle: Bundle? = null) :
 
     @Composable
     abstract fun ScreenContent()
+
+    private fun navigateUp() {
+        val searchActivity = activity as? SearchActivity
+        if (searchActivity != null) searchActivity.navigateUp() else router.handleBack()
+    }
 }
