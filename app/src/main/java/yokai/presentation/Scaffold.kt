@@ -4,10 +4,15 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -20,11 +25,18 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.icerock.moko.resources.compose.stringResource
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.util.system.getResourceColor
 import yokai.i18n.MR
 import yokai.presentation.component.ToolTipButton
+import yokai.presentation.component.preference.LegacyPreferenceStyle
+import yokai.presentation.component.preference.LegacyText
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import yokai.presentation.core.JayAppBarScrollBehavior
 import yokai.presentation.core.JayExpandedTopAppBar
 import yokai.presentation.core.JayTopAppBar
@@ -44,12 +56,15 @@ fun YokaiScaffold(
     snackbarHost: @Composable () -> Unit = {},
     textFieldState: TextFieldState? = null,
     searchResult: @Composable (ColumnScope.() -> Unit)? = null,
+    titleContent: @Composable (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehaviorOrDefault = scrollBehavior ?: enterAlwaysAppBarScrollBehavior()
     val view = LocalView.current
     val useDarkIcons = MaterialTheme.colorScheme.surface.luminance() > .5
-    val (color, scrolledColor) = getTopAppBarColor(title)
+    val legacyStyle = LocalLegacyPreferenceStyle.current
+    val (color, defaultScrolledColor) = getTopAppBarColor(title)
+    val scrolledColor = if (legacyStyle) MaterialTheme.colorScheme.surfaceVariant else defaultScrolledColor
 
     SideEffect {
         val activity = view.context as Activity
@@ -61,12 +76,65 @@ fun YokaiScaffold(
         }
     }
 
+    val legacyTitle = @Composable {
+        if (titleContent != null) {
+            titleContent()
+        } else {
+            LegacyText(
+                text = title,
+                style = LocalTextStyle.current,
+                color = LocalContentColor.current,
+                maxLines = if (appBarType == AppBarType.LARGE) 2 else 1,
+            )
+        }
+    }
+    val legacyNavigationIcon = @Composable {
+        ToolTipButton(
+            toolTipLabel = navigationIconLabel,
+            modifier = Modifier.padding(end = 4.dp),
+            icon = navigationIcon,
+            enabledTint = Color(view.context.getResourceColor(R.attr.actionBarTintColor)),
+            buttonClicked = onNavigationIconClicked,
+        )
+    }
+    val legacyActions: @Composable RowScope.() -> Unit = {
+        Row(modifier = Modifier.offset(x = 4.dp), content = actions)
+    }
+
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehaviorOrDefault.nestedScrollConnection),
         floatingActionButton = fab,
         topBar = {
-            when (appBarType) {
-                AppBarType.SMALL -> JayTopAppBar(
+            when {
+                legacyStyle && appBarType == AppBarType.SMALL -> JayTopAppBar(
+                    title = legacyTitle,
+                    titleTextStyle = LegacyPreferenceStyle.appBarTitle,
+                    colors = topAppBarColors(
+                        containerColor = color,
+                        scrolledContainerColor = scrolledColor,
+                    ),
+                    navigationIcon = legacyNavigationIcon,
+                    contentPadding = legacyAppBarPadding(),
+                    scrollBehavior = scrollBehaviorOrDefault,
+                    actions = legacyActions,
+                )
+
+                legacyStyle && appBarType == AppBarType.LARGE -> JayExpandedTopAppBar(
+                    title = legacyTitle,
+                    titleTextStyle = LegacyPreferenceStyle.largeAppBarTitle,
+                    smallTitleTextStyle = LegacyPreferenceStyle.appBarTitle,
+                    colors = topAppBarColors(
+                        containerColor = color,
+                        scrolledContainerColor = scrolledColor,
+                    ),
+                    navigationIcon = legacyNavigationIcon,
+                    contentPadding = legacyAppBarPadding(),
+                    expandedTitlePadding = PaddingValues(start = 16.dp, top = 52.dp, end = 12.dp, bottom = 12.dp),
+                    scrollBehavior = scrollBehaviorOrDefault,
+                    actions = legacyActions,
+                )
+
+                appBarType == AppBarType.SMALL -> JayTopAppBar(
                     title = {
                         Text(text = title)
                     },
@@ -88,7 +156,7 @@ fun YokaiScaffold(
                     searchResult = searchResult,
                 )
 
-                AppBarType.LARGE -> JayExpandedTopAppBar(
+                appBarType == AppBarType.LARGE -> JayExpandedTopAppBar(
                     title = {
                         Text(text = title)
                     },
@@ -110,12 +178,20 @@ fun YokaiScaffold(
                     searchResult = searchResult,
                 )
 
-                AppBarType.NONE -> {}
+                else -> {}
             }
         },
         snackbarHost = snackbarHost,
         content = content,
     )
+}
+
+/** Fills the 56dp of the View toolbar around the 48dp buttons, which each half rounding up would miss by a pixel. */
+@Composable
+private fun legacyAppBarPadding(): PaddingValues = with(LocalDensity.current) {
+    val total = 56.dp.roundToPx() - 48.dp.roundToPx()
+    val top = total / 2
+    PaddingValues(top = top.toDp(), bottom = (total - top).toDp())
 }
 
 @Composable

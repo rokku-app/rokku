@@ -59,6 +59,7 @@ fun JayExpandedTopAppBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(all = 0.dp),
+    expandedTitlePadding: PaddingValues = PaddingValues(start = 16.dp, top = 64.dp, bottom = 8.dp),
     windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
     scrollBehavior: JayAppBarScrollBehavior? = null,
     textFieldState: TextFieldState? = null,
@@ -178,7 +179,7 @@ fun JayExpandedTopAppBar(
                 Box(
                     modifier =
                     Modifier
-                        .padding(start = 16.dp, top = 64.dp, bottom = 8.dp)
+                        .padding(expandedTitlePadding)
                         .weight(1f)
                         .alpha(bottomTitleAlpha()),
                 ) {

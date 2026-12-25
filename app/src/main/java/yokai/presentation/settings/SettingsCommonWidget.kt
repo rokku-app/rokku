@@ -25,6 +25,7 @@ import uy.kohesive.injekt.injectLazy
 import yokai.presentation.AppBarType
 import yokai.presentation.YokaiScaffold
 import yokai.presentation.component.Gap
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import yokai.presentation.component.preference.Preference
 import yokai.presentation.component.preference.PreferenceItem
 import yokai.presentation.component.preference.widget.PreferenceGroupHeader
@@ -42,6 +43,7 @@ fun SettingsScaffold(
     snackbarHost: @Composable () -> Unit = {},
     textFieldState: TextFieldState? = null,
     searchResult: @Composable (ColumnScope.() -> Unit)? = null,
+    titleContent: @Composable (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val onBackPress = LocalBackPress.currentOrThrow
@@ -56,6 +58,7 @@ fun SettingsScaffold(
         snackbarHost = snackbarHost,
         textFieldState = textFieldState,
         searchResult = searchResult,
+        titleContent = titleContent,
     ) { innerPadding ->
         content(innerPadding)
 
@@ -111,6 +114,8 @@ fun PreferenceScreen(
         }
     }
 
+    val legacyStyle = LocalLegacyPreferenceStyle.current
+    val firstVisibleIndex = items.indexOfFirst { it.enabled }
     LazyColumn(
         modifier = modifier.drawVerticalScrollbar(listState),
         contentPadding = contentPadding,
@@ -123,14 +128,17 @@ fun PreferenceScreen(
 
                     item {
                         Column {
-                            PreferenceGroupHeader(title = preference.title)
+                            PreferenceGroupHeader(
+                                title = preference.title,
+                                showLegacyDivider = i > firstVisibleIndex,
+                            )
                         }
                     }
                     items(preference.preferenceItems) { item ->
                         PreferenceItem(item = item, highlightKey = highlightKey)
                     }
                     item {
-                        if (i < items.lastIndex) {
+                        if (i < items.lastIndex && !legacyStyle) {
                             Gap(padding = 12.dp)
                         }
                     }

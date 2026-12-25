@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.DisabledByDefault
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -28,11 +27,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.compose.stringResource
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.util.system.getResourceColor
 import yokai.i18n.MR
+import yokai.presentation.component.LEGACY_DISABLED_ALPHA
+import yokai.presentation.component.LegacyControlColor
+import yokai.presentation.component.LegacyDialogRow
+import yokai.presentation.component.PreferenceAlertDialog
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import yokai.util.lang.getString
 import android.R as AR
 
@@ -65,10 +72,11 @@ fun <T> TriStateListDialog(
             }
             .toMutableStateList()
     }
-    AlertDialog(
+    PreferenceAlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = title) },
-        text = {
+        title = title,
+        legacyContentGap = 8.dp,
+        content = {
             Column {
                 if (message != null) {
                     Text(
@@ -139,26 +147,27 @@ private fun TriStateRow(
     state: State,
     onClick: (() -> Unit)?,
 ) {
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
-            .defaultMinSize(minHeight = 48.dp)
-            .fillMaxWidth()
-            .alpha(if (onClick != null) 1f else DISABLED_ALPHA),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val legacyStyle = LocalLegacyPreferenceStyle.current
+    val icon = @Composable { modifier: Modifier ->
         Icon(
-            modifier = Modifier.padding(end = 20.dp),
+            modifier = modifier,
             imageVector = when (state) {
                 State.UNCHECKED -> Icons.Rounded.CheckBoxOutlineBlank
                 State.CHECKED -> Icons.Rounded.CheckBox
                 State.INVERSED -> Icons.Rounded.DisabledByDefault
             },
-            tint = if (state == State.UNCHECKED) {
-                LocalContentColor.current
-            } else {
-                MaterialTheme.colorScheme.primary
+            tint = when {
+                legacyStyle && onClick == null ->
+                    MaterialTheme.colorScheme.onBackground.copy(alpha = LEGACY_DISABLED_ALPHA)
+
+                legacyStyle && state == State.UNCHECKED -> LegacyControlColor
+
+                legacyStyle && state == State.INVERSED ->
+                    Color(LocalContext.current.getResourceColor(R.attr.colorSecondaryVariant))
+
+                state == State.UNCHECKED -> LocalContentColor.current
+
+                else -> MaterialTheme.colorScheme.primary
             },
             contentDescription = stringResource(
                 when (state) {
@@ -168,6 +177,28 @@ private fun TriStateRow(
                 },
             ),
         )
+    }
+    if (legacyStyle) {
+        LegacyDialogRow(
+            label = label,
+            modifier = Modifier.clickable(enabled = onClick != null, onClick = { onClick?.invoke() }),
+            enabled = onClick != null,
+        ) {
+            icon(Modifier)
+        }
+        return
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
+            .defaultMinSize(minHeight = 48.dp)
+            .fillMaxWidth()
+            .alpha(if (onClick != null) 1f else DISABLED_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon(Modifier.padding(end = 20.dp))
         Text(text = label)
     }
 }

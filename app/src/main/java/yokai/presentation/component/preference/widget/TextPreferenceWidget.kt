@@ -8,6 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import yokai.presentation.component.preference.LegacyPreferenceStyle
+import yokai.presentation.component.preference.LegacyText
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import yokai.util.secondaryItemAlpha
 
 @Composable
@@ -25,14 +28,23 @@ fun TextPreferenceWidget(
         title = title,
         subcomponent = if (!subtitle.isNullOrBlank()) {
             {
-                Text(
-                    text = subtitle,
-                    modifier = Modifier
-                        .padding(horizontal = PrefsHorizontalPadding)
-                        .secondaryItemAlpha(),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 10,
-                )
+                if (LocalLegacyPreferenceStyle.current) {
+                    LegacyText(
+                        text = subtitle,
+                        style = LegacyPreferenceStyle.summary,
+                        color = LegacyPreferenceStyle.secondaryTextColor,
+                        maxLines = 10,
+                    )
+                } else {
+                    Text(
+                        text = subtitle,
+                        modifier = Modifier
+                            .padding(horizontal = PrefsHorizontalPadding)
+                            .secondaryItemAlpha(),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 10,
+                    )
+                }
             }
         } else {
             null

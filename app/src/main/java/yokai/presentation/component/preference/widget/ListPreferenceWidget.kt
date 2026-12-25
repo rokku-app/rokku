@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -24,7 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import yokai.presentation.component.LegacyControlColor
+import yokai.presentation.component.LegacyDialogRow
+import yokai.presentation.component.PreferenceAlertDialog
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import android.R as AR
 
 @Composable
@@ -46,12 +51,19 @@ fun <T> ListPreferenceWidget(
     )
 
     if (isDialogShown) {
-        AlertDialog(
+        PreferenceAlertDialog(
             onDismissRequest = { isDialogShown = false },
-            title = { Text(text = title) },
-            text = {
+            title = title,
+            content = {
                 Box {
-                    val state = rememberLazyListState()
+                    val legacyStyle = LocalLegacyPreferenceStyle.current
+                    val state = rememberLazyListState(
+                        initialFirstVisibleItemIndex = if (legacyStyle) {
+                            entries.keys.indexOf(value).coerceAtLeast(0)
+                        } else {
+                            0
+                        },
+                    )
                     LazyColumn(state = state) {
                         entries.forEach { current ->
                             val isSelected = value == current.key
@@ -86,6 +98,24 @@ private fun DialogRow(
     isSelected: Boolean,
     onSelected: () -> Unit,
 ) {
+    if (LocalLegacyPreferenceStyle.current) {
+        LegacyDialogRow(
+            label = label,
+            modifier = Modifier.selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = onSelected,
+            ),
+        ) {
+            RadioButton(
+                selected = isSelected,
+                onClick = null,
+                colors = RadioButtonDefaults.colors(unselectedColor = LegacyControlColor),
+            )
+        }
+        return
+    }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

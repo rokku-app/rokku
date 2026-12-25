@@ -10,11 +10,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import yokai.presentation.component.preference.LegacyPreferenceStyle
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import yokai.presentation.theme.Size
 import yokai.util.secondaryItemAlpha
 
 @Composable
 internal fun InfoWidget(text: String) {
+    if (LocalLegacyPreferenceStyle.current) {
+        TextPreferenceWidget(
+            subtitle = text,
+            icon = Icons.Outlined.Info,
+            iconTint = LegacyPreferenceStyle.secondaryTextColor,
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .padding(
