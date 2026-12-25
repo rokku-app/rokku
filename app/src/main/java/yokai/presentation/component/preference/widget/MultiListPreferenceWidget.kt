@@ -86,6 +86,7 @@ fun <T> MultiChoiceDialog(
                                 }
                             },
                             enabled = current.key !in lockedEntries,
+                            locked = current.key in lockedEntries,
                         )
                     }
                 }
@@ -125,6 +126,7 @@ private fun DialogCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    locked: Boolean = false,
 ) {
     if (!LocalLegacyPreferenceStyle.current) {
         LabeledCheckbox(label = label, checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
@@ -139,7 +141,7 @@ private fun DialogCheckbox(
             role = Role.Checkbox,
             onValueChange = onCheckedChange,
         ),
-        enabled = enabled,
+        enabled = enabled || locked,
     ) {
         Checkbox(
             checked = checked,
@@ -149,7 +151,9 @@ private fun DialogCheckbox(
             enabled = enabled,
             colors = CheckboxDefaults.colors(
                 uncheckedColor = LegacyControlColor,
-                disabledCheckedColor = LegacyControlColor.copy(alpha = LEGACY_DISABLED_ALPHA),
+                disabledCheckedColor = LegacyControlColor.copy(
+                    alpha = LEGACY_DISABLED_ALPHA * if (locked) LegacyControlColor.alpha else 1f,
+                ),
             ),
         )
     }

@@ -5,15 +5,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,10 +28,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import yokai.presentation.component.preference.LegacyPreferenceStyle
 import yokai.presentation.component.preference.LegacyText
@@ -183,10 +188,10 @@ internal fun LegacyDialogRow(
 
 /**
  * Compose counterpart of the legacy MaterialAlertDialog (Theme.Widget.Yokai.AlertDialog):
- * 10dp background inset, 28dp corners, [portraitWidthFraction] of the width in portrait (65% in landscape) and a
- * colorSurface background with a colorSecondary elevation overlay at the M3 dialog elevation (6dp).
+ * 10dp background inset (80dp at the top and bottom of tall screens), 28dp corners, [portraitWidthFraction] of the
+ * width in portrait (65% in landscape) and a colorSurface background with a colorSecondary elevation overlay at the M3
+ * dialog elevation (6dp).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegacyStyledDialog(
     onDismissRequest: () -> Unit,
@@ -197,10 +202,17 @@ fun LegacyStyledDialog(
 ) {
     val configuration = LocalConfiguration.current
     val widthFraction = if (configuration.screenWidthDp > configuration.screenHeightDp) 0.65f else portraitWidthFraction
+    val maxWidth = if (configuration.smallestScreenWidthDp >= 600) 560.dp else Dp.Infinity
+    val verticalInset = if (configuration.screenHeightDp >= 480) 80.dp else 10.dp
+    val systemBars = WindowInsets.systemBars.asPaddingValues()
+    val windowSize = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+    val maxHeight = windowSize.height - systemBars.calculateTopPadding() - systemBars.calculateBottomPadding() -
+        verticalInset * 2
     val overlayAlpha = (4.5f * ln(6f + 1f) + 2f) / 100f
     val colors = MaterialTheme.colorScheme
 
-    BasicAlertDialog(
+    // The Material one is never wider than 560dp, which narrows the dialog in landscape.
+    Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             dismissOnBackPress = dismissible,
@@ -210,8 +222,9 @@ fun LegacyStyledDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(widthFraction)
-                .padding(10.dp),
+                .width(minOf(windowSize.width, maxWidth) * widthFraction)
+                .padding(10.dp)
+                .heightIn(max = maxHeight),
             shape = RoundedCornerShape(28.dp),
             color = colors.secondary.copy(alpha = overlayAlpha).compositeOver(colors.surface),
             contentColor = colors.onSurface,
