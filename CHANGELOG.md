@@ -42,6 +42,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
+- Fixed reading progress never reaching the tracker when the first attempt after going back online failed, or when an entry waiting to be sent had been removed from the app
+- Fixed rereading an earlier chapter while offline lowering the progress waiting to be sent to the tracker
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
 - Fixed a crash when installing an extension while the device's storage was unavailable; the install now fails with an error instead
