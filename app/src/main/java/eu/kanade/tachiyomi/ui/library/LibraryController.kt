@@ -77,7 +77,6 @@ import eu.kanade.tachiyomi.ui.base.MaterialMenuSheet
 import eu.kanade.tachiyomi.ui.base.MiniSearchView
 import eu.kanade.tachiyomi.ui.base.controller.BaseCoroutineController
 import eu.kanade.tachiyomi.ui.category.CategoryController
-import eu.kanade.tachiyomi.ui.category.ManageCategoryDialog
 import eu.kanade.tachiyomi.ui.library.LibraryGroup.BY_AUTHOR
 import eu.kanade.tachiyomi.ui.library.LibraryGroup.BY_DEFAULT
 import eu.kanade.tachiyomi.ui.library.LibraryGroup.BY_LANGUAGE
@@ -144,6 +143,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.domain.ui.UiPreferences
 import yokai.i18n.MR
+import yokai.presentation.category.components.ManageCategoryDialog
 import yokai.util.lang.getString
 import java.util.Locale
 import kotlin.math.abs
@@ -1941,9 +1941,14 @@ open class LibraryController(
     override fun manageCategory(position: Int) {
         val category = (adapter.getItem(position) as? LibraryHeaderItem)?.category ?: return
         if (!category.isDynamic) {
-            ManageCategoryDialog(category) {
-                presenter.updateLibrary()
-            }.showDialog(router)
+            (activity as? MainActivity)?.showComposeDialog { dismiss ->
+                ManageCategoryDialog(
+                    category = category,
+                    onDismissRequest = dismiss,
+                    onSaved = { presenter.updateLibrary() },
+                    onEditCategories = { router.pushController(CategoryController().withFadeTransaction()) },
+                )
+            }
         }
     }
 

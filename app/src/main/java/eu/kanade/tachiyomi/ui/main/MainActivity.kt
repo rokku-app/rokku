@@ -1103,7 +1103,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
     fun showComposeDialog(content: @Composable (dismiss: () -> Unit) -> Unit) {
         attachDialogHost()
         lifecycleScope.launch {
-            dialogHostState.dialog<Unit> { cont -> content { cont.resume(Unit) } }
+            dialogHostState.dialog<Unit> { cont -> content { if (cont.isActive) cont.resume(Unit) } }
         }
     }
 
