@@ -140,21 +140,21 @@ private fun LegacyEditTextDialog(
     PreferenceAlertDialog(
         onDismissRequest = onDismissRequest,
         title = title,
-        legacyContentGap = 48.dp,
+        legacyContentGap = 0.dp,
         content = {
             val accentColor = MaterialTheme.colorScheme.secondary
             BasicTextField(
                 value = textFieldValue,
                 onValueChange = { textFieldValue = it },
                 modifier = Modifier
-                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 7.dp)
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 textStyle = TextStyle(fontSize = 18.sp, color = LegacyPreferenceStyle.onSurfaceColor),
                 cursorBrush = SolidColor(accentColor),
                 decorationBox = { innerTextField ->
                     Column {
-                        Box(modifier = Modifier.padding(top = 10.dp, bottom = 5.dp)) { innerTextField() }
+                        Box(modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)) { innerTextField() }
                         HorizontalDivider(thickness = 2.dp, color = accentColor)
                     }
                 },
