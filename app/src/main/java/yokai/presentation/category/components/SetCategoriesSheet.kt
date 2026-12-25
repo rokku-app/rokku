@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,12 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +76,7 @@ import yokai.presentation.core.drawVerticalScrollbar
 import kotlin.math.roundToInt
 import android.R as AR
 
+private val TitleBarHeight = 64.dp
 private val SheetShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
 
 /**
@@ -106,6 +110,9 @@ fun SetCategoriesSheet(
         sheetState = sheetState,
         shape = RectangleShape,
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        // The dialog already dims what is behind it.
+        scrimColor = if (showCreateDialog) Color.Transparent else BottomSheetDefaults.ScrimColor,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
@@ -116,7 +123,7 @@ fun SetCategoriesSheet(
             val statusBarHeight = WindowInsets.statusBars.getTop(density)
             val navigationBarHeight = WindowInsets.navigationBars.getBottom(density)
             val maxListHeight = with(density) { (windowHeight - statusBarHeight - navigationBarHeight).toDp() } -
-                barHeight * 2 - 45.dp
+                TitleBarHeight - barHeight - 45.dp
             var sheetHeight by remember { mutableIntStateOf(0) }
 
             Column(
@@ -127,7 +134,6 @@ fun SetCategoriesSheet(
             ) {
                 TitleBar(
                     title = stringResource(if (addingToLibrary) MR.strings.add_x_to else MR.strings.move_x_to, title),
-                    height = barHeight,
                     onClickCreate = { showCreateDialog = true },
                 )
                 LazyColumn(
@@ -167,18 +173,18 @@ fun SetCategoriesSheet(
                     },
                 )
             }
-
-            if (showCreateDialog) {
-                ManageCategoryDialog(
-                    category = null,
-                    onDismissRequest = { showCreateDialog = false },
-                    onSaved = {
-                        val states = selection.associateBy { it.value.id }
-                        selection = onCategoryCreated().map { states[it.id] ?: CheckboxState.State.Checked(it) }
-                    },
-                )
-            }
         }
+    }
+
+    if (showCreateDialog) {
+        ManageCategoryDialog(
+            category = null,
+            onDismissRequest = { showCreateDialog = false },
+            onSaved = {
+                val states = selection.associateBy { it.value.id }
+                selection = onCategoryCreated().map { states[it.id] ?: CheckboxState.State.Checked(it) }
+            },
+        )
     }
 }
 
@@ -198,17 +204,15 @@ private suspend fun LazyListState.scrollIntoView(index: Int) {
 }
 
 @Composable
-private fun TitleBar(title: String, height: Dp, onClickCreate: () -> Unit) {
+private fun TitleBar(title: String, onClickCreate: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(height)
+            .height(TitleBarHeight)
             .background(color = MaterialTheme.colorScheme.surface, shape = SheetShape),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(height),
+            modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LegacyText(
@@ -223,7 +227,7 @@ private fun TitleBar(title: String, height: Dp, onClickCreate: () -> Unit) {
             TextButton(
                 onClick = onClickCreate,
                 modifier = Modifier.padding(end = 16.dp),
-                contentPadding = PaddingValues(start = 12.dp, end = 16.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_plus_24dp),
@@ -231,7 +235,7 @@ private fun TitleBar(title: String, height: Dp, onClickCreate: () -> Unit) {
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.secondary,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(text = stringResource(MR.strings.new_category))
             }
         }
@@ -266,7 +270,7 @@ private fun ButtonBar(
             horizontalArrangement = Arrangement.spacedBy(56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel) {
+            TextButton(onClick = onCancel, modifier = Modifier.widthIn(min = 88.dp)) {
                 Text(text = stringResource(MR.strings.cancel))
             }
             Button(onClick = onConfirm, modifier = Modifier.weight(1f)) {

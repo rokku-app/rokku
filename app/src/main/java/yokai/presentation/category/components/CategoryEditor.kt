@@ -11,6 +11,8 @@ import kotlinx.coroutines.runBlocking
 import uy.kohesive.injekt.injectLazy
 import yokai.domain.category.interactor.GetCategories
 import yokai.domain.category.interactor.InsertCategories
+import yokai.domain.category.interactor.UpdateCategories
+import yokai.domain.category.models.CategoryUpdate
 import yokai.i18n.MR
 
 /** Creates or edits a [Category], with the preferences that have a list of categories. */
@@ -19,6 +21,7 @@ internal class CategoryEditor(private var category: Category?) {
     private val preferences by injectLazy<PreferencesHelper>()
     private val getCategories by injectLazy<GetCategories>()
     private val insertCategories by injectLazy<InsertCategories>()
+    private val updateCategories by injectLazy<UpdateCategories>()
 
     val canRename = category?.let { (it.id ?: 0) > 0 } ?: true
 
@@ -80,7 +83,9 @@ internal class CategoryEditor(private var category: Category?) {
             category = newCategory
         } else if (!name.equals(currentCategory.name, true)) {
             currentCategory.name = name
-            runBlocking { insertCategories.awaitOne(currentCategory) }
+            runBlocking {
+                updateCategories.awaitOne(CategoryUpdate(id = currentCategory.id!!.toLong(), name = name))
+            }
         }
         return null
     }

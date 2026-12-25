@@ -1,5 +1,7 @@
 package yokai.presentation.category.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +58,7 @@ fun ManageCategoryDialog(
     onSaved: () -> Unit,
     onEditCategories: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val editor = remember(category) { CategoryEditor(category) }
     val name = category?.name.orEmpty()
     var textFieldValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -103,23 +107,27 @@ fun ManageCategoryDialog(
                         },
                         hint = category?.name ?: mokoStringResource(MR.strings.category),
                         error = error,
+                        requestFocus = category == null,
                     )
                 }
-                downloadNew?.let {
-                    CategoryCheckbox(
-                        text = mokoStringResource(MR.strings.download_new_chapters),
-                        state = it,
-                        onClick = { downloadNew = it.next() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
-                includeInUpdate?.let {
-                    CategoryCheckbox(
-                        text = mokoStringResource(MR.strings.include_in_global_update),
-                        state = it,
-                        onClick = { includeInUpdate = it.next() },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
+                // The legacy colors come from the context, and the one of the dialog ignores the theme of the app.
+                CompositionLocalProvider(LocalContext provides context) {
+                    downloadNew?.let {
+                        CategoryCheckbox(
+                            text = mokoStringResource(MR.strings.download_new_chapters),
+                            state = it,
+                            onClick = { downloadNew = it.next() },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                    includeInUpdate?.let {
+                        CategoryCheckbox(
+                            text = mokoStringResource(MR.strings.include_in_global_update),
+                            state = it,
+                            onClick = { includeInUpdate = it.next() },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
                 }
                 if (category != null) {
                     TextButton(
@@ -144,9 +152,15 @@ private fun NameField(
     onValueChange: (TextFieldValue) -> Unit,
     hint: String,
     error: StringResource?,
+    requestFocus: Boolean,
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+    LaunchedEffect(requestFocus) { if (requestFocus) focusRequester.requestFocus() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    // The room for the error stays once it was shown, so that the dialog doesn't jump while typing.
+    var hasShownError by remember { mutableStateOf(false) }
+    LaunchedEffect(error) { if (error != null) hasShownError = true }
 
     IncognitoTextInput {
         OutlinedTextField(
@@ -157,7 +171,7 @@ private fun NameField(
                 .padding(horizontal = 16.dp)
                 .focusRequester(focusRequester),
             placeholder = { Text(text = hint, color = colorResource(R.color.text_color_hint)) },
-            trailingIcon = if (error == null && value.text.isEmpty()) {
+            trailingIcon = if (error == null && (value.text.isEmpty() || !isFocused)) {
                 null
             } else {
                 {
@@ -173,13 +187,22 @@ private fun NameField(
                     }
                 }
             },
-            supportingText = error?.let { { Text(text = mokoStringResource(it)) } },
+            supportingText = if (error == null && !hasShownError) {
+                null
+            } else {
+                { Text(text = error?.let { mokoStringResource(it) }.orEmpty()) }
+            },
             isError = error != null,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                showKeyboardOnFocus = false,
+            ),
             singleLine = true,
+            interactionSource = interactionSource,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = LegacyPreferenceStyle.onSurfaceColor,
                 unfocusedTextColor = LegacyPreferenceStyle.onSurfaceColor,
+                errorTextColor = LegacyPreferenceStyle.onSurfaceColor,
                 focusedBorderColor = MaterialTheme.colorScheme.secondary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                 cursorColor = MaterialTheme.colorScheme.secondary,

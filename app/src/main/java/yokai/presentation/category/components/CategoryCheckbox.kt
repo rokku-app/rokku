@@ -30,7 +30,6 @@ import eu.kanade.tachiyomi.core.preference.CheckboxState
 import eu.kanade.tachiyomi.util.system.getResourceColor
 import eu.kanade.tachiyomi.util.view.setAnimVectorCompat
 import eu.kanade.tachiyomi.util.view.setVectorCompat
-import yokai.presentation.component.preference.LegacyPreferenceStyle
 import yokai.presentation.component.preference.LegacyText
 
 internal val CheckboxState<*>.isIncluded: Boolean
@@ -82,7 +81,7 @@ internal fun CategoryCheckbox(
         LegacyText(
             text = text,
             style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.25.sp),
-            color = LegacyPreferenceStyle.onSurfaceColor,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = textPadding, end = 4.dp),
         )
     }
