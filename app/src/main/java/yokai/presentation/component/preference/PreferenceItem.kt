@@ -160,8 +160,13 @@ internal fun PreferenceItem(
                     value = values,
                     onConfirm = {
                         val accepted = item.onValueChanged(it)
-                        if (accepted) item.pref.set(it)
+                        if (accepted) {
+                            if (it.isBlank()) item.pref.delete() else item.pref.set(it)
+                        }
                         accepted
+                    },
+                    onReset = {
+                        if (item.onValueChanged(item.pref.defaultValue())) item.pref.delete()
                     },
                 )
             }

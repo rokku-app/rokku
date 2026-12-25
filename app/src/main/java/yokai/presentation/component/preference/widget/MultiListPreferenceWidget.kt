@@ -60,6 +60,7 @@ fun <T> MultiChoiceDialog(
     onValuesChange: (Set<T>) -> Unit,
     onDismissRequest: () -> Unit,
     alwaysSelectedEntry: String? = null,
+    lockedEntries: Set<T> = emptySet(),
 ) {
     val selected = remember {
         entries.keys
@@ -84,6 +85,7 @@ fun <T> MultiChoiceDialog(
                                     selected.remove(current.key)
                                 }
                             },
+                            enabled = current.key !in lockedEntries,
                         )
                     }
                 }

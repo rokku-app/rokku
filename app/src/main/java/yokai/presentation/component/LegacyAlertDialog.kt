@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,7 @@ fun PreferenceAlertDialog(
     confirmButton: @Composable () -> Unit,
     message: String? = null,
     dismissButton: @Composable (() -> Unit)? = null,
+    neutralButton: @Composable (() -> Unit)? = null,
     legacyContentGap: Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
@@ -61,7 +63,14 @@ fun PreferenceAlertDialog(
                 }
             },
             confirmButton = confirmButton,
-            dismissButton = dismissButton,
+            dismissButton = if (neutralButton == null) {
+                dismissButton
+            } else {
+                {
+                    neutralButton()
+                    if (dismissButton != null) dismissButton()
+                }
+            },
         )
         return
     }
@@ -96,17 +105,24 @@ fun PreferenceAlertDialog(
                         .padding(start = 24.dp, top = 14.dp, end = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    listOfNotNull(dismissButton, confirmButton).forEach { button ->
-                        Box(
-                            modifier = Modifier.widthIn(min = 64.dp),
-                            propagateMinConstraints = true,
-                        ) {
-                            button()
-                        }
+                    if (neutralButton != null) {
+                        LegacyDialogButton(neutralButton)
+                        Spacer(modifier = Modifier.weight(1f))
                     }
+                    listOfNotNull(dismissButton, confirmButton).forEach { LegacyDialogButton(it) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LegacyDialogButton(button: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.widthIn(min = 64.dp),
+        propagateMinConstraints = true,
+    ) {
+        button()
     }
 }
 
