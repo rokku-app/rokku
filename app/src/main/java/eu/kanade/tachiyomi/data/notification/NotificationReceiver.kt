@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.download.DownloadJob
@@ -35,7 +36,6 @@ import yokai.domain.chapter.interactor.UpdateChapter
 import yokai.domain.manga.interactor.GetManga
 import yokai.presentation.core.Constants
 import yokai.presentation.settings.screen.about.NewUpdateData
-import java.io.File
 import eu.kanade.tachiyomi.BuildConfig.APPLICATION_ID as ID
 
 /**
@@ -67,7 +67,7 @@ class NotificationReceiver : BroadcastReceiver() {
 
             ACTION_DELETE_IMAGE -> deleteImage(
                 context,
-                intent.getStringExtra(EXTRA_FILE_LOCATION)!!,
+                intent.getParcelableCompat(EXTRA_URI, Uri::class.java)!!,
                 intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1),
             )
 
@@ -161,16 +161,17 @@ class NotificationReceiver : BroadcastReceiver() {
     /**
      * Called to delete image
      *
-     * @param path path of file
+     * @param uri uri of file
      * @param notificationId id of notification
      */
-    private fun deleteImage(context: Context, path: String, notificationId: Int) {
+    private fun deleteImage(context: Context, uri: Uri, notificationId: Int) {
         dismissNotification(context, notificationId)
 
-        val file = File(path)
+        val file = UniFile.fromUri(context, uri) ?: return
+        val path = file.filePath
         file.delete()
 
-        DiskUtil.scanMedia(context, file)
+        DiskUtil.scanMedia(context, path)
     }
 
     /**
@@ -272,8 +273,6 @@ class NotificationReceiver : BroadcastReceiver() {
         private const val ACTION_MARK_AS_READ = "$ID.$NAME.MARK_AS_READ"
 
         private const val ACTION_CANCEL_RESTORE = "$ID.$NAME.CANCEL_RESTORE"
-
-        private const val EXTRA_FILE_LOCATION = "$ID.$NAME.FILE_LOCATION"
 
         private const val ACTION_RESUME_DOWNLOADS = "$ID.$NAME.ACTION_RESUME_DOWNLOADS"
 
@@ -401,13 +400,12 @@ class NotificationReceiver : BroadcastReceiver() {
          * Returns [PendingIntent] that starts a service which cancels the notification and starts a share activity
          *
          * @param context context of application
-         * @param path location path of file
-         * @param notificationId id of notification
+         * @param file file containing image
          * @return [PendingIntent]
          */
-        internal fun shareImagePendingBroadcast(context: Context, path: String, notificationId: Int): PendingIntent {
+        internal fun shareImagePendingBroadcast(context: Context, file: UniFile): PendingIntent {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                val uri = File(path).getUriCompat(context)
+                val uri = file.getUriCompat(context)
                 putExtra(Intent.EXTRA_STREAM, uri)
                 flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 clipData = ClipData.newRawUri(null, uri)
@@ -425,14 +423,14 @@ class NotificationReceiver : BroadcastReceiver() {
          * Returns [PendingIntent] that starts a service which removes an image from disk
          *
          * @param context context of application
-         * @param path location path of file
+         * @param file file containing image
          * @param notificationId id of notification
          * @return [PendingIntent]
          */
-        internal fun deleteImagePendingBroadcast(context: Context, path: String, notificationId: Int): PendingIntent {
+        internal fun deleteImagePendingBroadcast(context: Context, file: UniFile, notificationId: Int): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java).setPackage(context.packageName).apply {
                 action = ACTION_DELETE_IMAGE
-                putExtra(EXTRA_FILE_LOCATION, path)
+                putExtra(EXTRA_URI, file.uri)
                 putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             }
             return PendingIntent.getBroadcast(

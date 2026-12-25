@@ -41,6 +41,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
+- Fixed the "Picture saved" notification, with its share and delete buttons, never showing after saving a page from the reader
+- Fixed saving or sharing two pages at once doing nothing until a single page had been saved or shared
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters

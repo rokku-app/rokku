@@ -955,19 +955,19 @@ class ReaderViewModel(
     }
 
     fun saveImages(firstPage: ReaderPage, secondPage: ReaderPage, isLTR: Boolean, @ColorInt bg: Int) {
-        viewModelScope.launch {
-            if (firstPage.status !is Page.State.Ready) return@launch
-            if (secondPage.status !is Page.State.Ready) return@launch
-            val manga = manga ?: return@launch
+        viewModelScope.launchNonCancellableIO {
+            if (firstPage.status !is Page.State.Ready) return@launchNonCancellableIO
+            if (secondPage.status !is Page.State.Ready) return@launchNonCancellableIO
+            val manga = manga ?: return@launchNonCancellableIO
             val context = Injekt.get<Application>()
 
             // Pictures directory.
-            val baseDir = storageManager.getPagesDirectory() ?: return@launch
+            val baseDir = storageManager.getPagesDirectory() ?: return@launchNonCancellableIO
             val destDir = if (preferences.folderPerManga().get()) {
-                baseDir.findFile(DiskUtil.buildValidFilename(manga.title))
+                baseDir.createDirectory(DiskUtil.buildValidFilename(manga.title))
             } else {
                 baseDir
-            } ?: return@launch
+            } ?: return@launchNonCancellableIO
 
             val notifier = SaveImageNotifier(context.localeContext)
             notifier.onClear()
@@ -978,6 +978,7 @@ class ReaderViewModel(
                 notifier.onComplete(file)
                 eventChannel.send(Event.SavedImage(SaveImageResult.Success(file)))
             } catch (e: Exception) {
+                notifier.onError(e.message)
                 eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
             }
         }
@@ -1008,17 +1009,18 @@ class ReaderViewModel(
     }
 
     fun shareImages(firstPage: ReaderPage, secondPage: ReaderPage, isLTR: Boolean, @ColorInt bg: Int) {
-        viewModelScope.launch {
-            if (firstPage.status !is Page.State.Ready) return@launch
-            if (secondPage.status !is Page.State.Ready) return@launch
-            val manga = manga ?: return@launch
+        viewModelScope.launchNonCancellableIO {
+            if (firstPage.status !is Page.State.Ready) return@launchNonCancellableIO
+            if (secondPage.status !is Page.State.Ready) return@launchNonCancellableIO
+            val manga = manga ?: return@launchNonCancellableIO
             val context = Injekt.get<Application>()
 
             try {
-                val destDir = UniFile.fromFile(context.cacheDir)!!.findFile("shared_image")!!
+                val destDir = UniFile.fromFile(context.cacheDir)!!.createDirectory("shared_image")!!
                 val file = saveImages(firstPage, secondPage, isLTR, bg, destDir, manga)
                 eventChannel.send(Event.ShareImage(file, firstPage, secondPage))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
             }
         }
     }
