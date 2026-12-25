@@ -38,6 +38,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixes
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
+- Fixed entries in a category excluded from library updates still being updated when they were also in another category
+- Fixed automatic library updates not running again until the app was restarted, after one failed right at the start
+- Fixed updating a group of the library covering only its first entry if the app was closed before the update started
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
