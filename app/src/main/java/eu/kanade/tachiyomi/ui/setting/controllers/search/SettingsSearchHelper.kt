@@ -10,11 +10,11 @@ import androidx.preference.PreferenceManager
 import eu.kanade.tachiyomi.ui.setting.SettingsComposeController
 import eu.kanade.tachiyomi.ui.setting.SettingsControllerInterface
 import eu.kanade.tachiyomi.ui.setting.SettingsLegacyController
-import eu.kanade.tachiyomi.ui.setting.controllers.SettingsBrowseController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsReaderController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsTrackingController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAdvancedLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAppearanceLegacyController
+import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsBrowseLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsDataLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsDownloadLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsGeneralLegacyController
@@ -35,7 +35,8 @@ object SettingsSearchHelper {
         SettingsAdvancedLegacyController::class,
         SettingsDataLegacyController::class,
         // SettingsDataController::class,  // compose
-        SettingsBrowseController::class,
+        SettingsBrowseLegacyController::class,
+        // SettingsBrowseController::class,  // compose
         SettingsDownloadLegacyController::class,
         // SettingsDownloadController::class,  // compose
         SettingsGeneralLegacyController::class,
