@@ -43,6 +43,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
+- Fixed reading time not being counted when moving from one chapter to the next in the reader
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
 - Fixed a crash when installing an extension while the device's storage was unavailable; the install now fails with an error instead
 
