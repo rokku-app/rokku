@@ -189,7 +189,7 @@ private fun OverflowMenuItem(text: AnnotatedString, onClick: () -> Unit, icon: @
         icon()
         LegacyText(
             text = text,
-            style = LegacyPreferenceStyle.summary.copy(fontSize = 13.sp),
+            style = LegacyPreferenceStyle.summary.copy(fontSize = 13.sp, lineHeight = 15.2.sp),
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = 12.dp),
         )
