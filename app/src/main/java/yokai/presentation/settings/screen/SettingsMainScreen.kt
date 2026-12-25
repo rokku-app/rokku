@@ -47,7 +47,6 @@ import eu.kanade.tachiyomi.ui.setting.controllers.SettingsLibraryController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsReaderController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsSecurityController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsTrackingController
-import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAdvancedLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsTrackingLegacyController
 import eu.kanade.tachiyomi.util.compose.LocalBackPress
 import eu.kanade.tachiyomi.util.system.toast
@@ -146,12 +145,7 @@ private val items = listOfNotNull(
         .takeIf { DiscordSdk.AVAILABLE },
     Item(MR.strings.data_and_storage, R.drawable.ic_storage_24dp, ::SettingsDataController),
     Item(MR.strings.security, R.drawable.ic_security_24dp, ::SettingsSecurityController),
-    Item(
-        titleRes = MR.strings.advanced,
-        icon = R.drawable.ic_code_24dp,
-        controller = ::SettingsAdvancedLegacyController,
-        alternative = Alternative(MR.strings.advanced_experimental_notice, ::SettingsAdvancedController),
-    ),
+    Item(MR.strings.advanced, R.drawable.ic_code_24dp, ::SettingsAdvancedController),
     Item(MR.strings.about, R.drawable.ic_info_outline_24dp, { AboutController() }),
 )
 

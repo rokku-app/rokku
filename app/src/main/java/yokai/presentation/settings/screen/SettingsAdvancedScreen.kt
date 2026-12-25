@@ -7,9 +7,15 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.webkit.WebStorage
 import android.webkit.WebView
+import android.widget.Toast
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -19,6 +25,7 @@ import dev.icerock.moko.resources.compose.stringResource
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.extension.installer.ShizukuInstaller
@@ -36,36 +43,55 @@ import eu.kanade.tachiyomi.network.PREF_DOH_NJALLA
 import eu.kanade.tachiyomi.network.PREF_DOH_QUAD101
 import eu.kanade.tachiyomi.network.PREF_DOH_QUAD9
 import eu.kanade.tachiyomi.network.PREF_DOH_SHECAN
+import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.ui.setting.controllers.database.ClearDatabaseController
 import eu.kanade.tachiyomi.ui.setting.controllers.debug.DebugController
 import eu.kanade.tachiyomi.util.CrashLogUtil
-import eu.kanade.tachiyomi.util.compose.LocalDialogHostState
 import eu.kanade.tachiyomi.util.compose.LocalRouter
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
+import eu.kanade.tachiyomi.util.system.GLUtil
+import eu.kanade.tachiyomi.util.system.ImageUtil
 import eu.kanade.tachiyomi.util.system.isShizukuInstalled
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.localeContext
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.toast
+import eu.kanade.tachiyomi.util.system.withUIContext
+import eu.kanade.tachiyomi.util.system.workManager
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentList
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import okhttp3.Headers
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import yokai.domain.base.BasePreferences
-import yokai.domain.simple
+import yokai.domain.chapter.interactor.GetChapter
+import yokai.domain.extension.interactor.TrustExtension
+import yokai.domain.manga.interactor.GetManga
+import yokai.domain.source.SourcePreferences
+import yokai.domain.ui.settings.ReaderPreferences
 import yokai.i18n.MR
+import yokai.presentation.component.PreferenceAlertDialog
 import yokai.presentation.component.preference.Preference
-import yokai.presentation.libraryUpdateError.LibraryUpdateErrorController
+import yokai.presentation.component.preference.widget.MultiChoiceDialog
 import yokai.presentation.settings.ComposableSettings
 import yokai.presentation.settings.screen.advanced.StoryBookScreen
+import yokai.util.lang.getString
 import java.io.File
+import android.R as AR
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 object SettingsAdvancedScreen : ComposableSettings() {
 
     private fun readResolve() = SettingsAdvancedScreen
+
+    override val useLegacyStyle = true
 
     @Composable
     override fun getTitleRes(): StringResource = MR.strings.advanced
@@ -86,7 +112,6 @@ object SettingsAdvancedScreen : ComposableSettings() {
                 ),
             )
             add(getDumpCrashLog())
-            add(getLibraryUpdateErrors())
             add(
                 Preference.PreferenceItem.SwitchPreference(
                     pref = networkPreferences.verboseLogging(),
@@ -96,14 +121,18 @@ object SettingsAdvancedScreen : ComposableSettings() {
             )
             add(getDebugInfo())
             add(getBackgroundActivityGroup())
-            if (isUpdaterEnabled || BuildConfig.DEBUG) {
+            if (isUpdaterEnabled) {
                 add(getCheckForBeta(preferences))
             }
             add(getDataManagementGroup())
             add(getNetworkGroup(networkPreferences))
             add(getExtensionGroup(basePreferences))
             add(getLibraryGroup(basePreferences))
-            add(getDeveloperGroup())
+            add(getReaderGroup(basePreferences))
+            add(getLocalSourceGroup())
+            if (BuildConfig.FLAVOR == "dev" || BuildConfig.DEBUG || BuildConfig.NIGHTLY) {
+                add(getDangerZoneGroup())
+            }
         }.toPersistentList()
     }
 
@@ -119,18 +148,6 @@ object SettingsAdvancedScreen : ComposableSettings() {
                 scope.launchIO {
                     CrashLogUtil(context.localeContext).dumpLogs()
                 }
-            },
-        )
-    }
-
-    @Composable
-    private fun getLibraryUpdateErrors(): Preference.PreferenceItem.TextPreference {
-        val router = LocalRouter.currentOrThrow
-
-        return Preference.PreferenceItem.TextPreference(
-            title = stringResource(MR.strings.view_errors),
-            onClick = {
-                router.pushController(LibraryUpdateErrorController().withFadeTransaction())
             },
         )
     }
@@ -192,9 +209,18 @@ object SettingsAdvancedScreen : ComposableSettings() {
 
     @Composable
     private fun getCheckForBeta(preferences: PreferencesHelper): Preference.PreferenceItem.SwitchPreference {
-        val scope = rememberCoroutineScope()
-        val alertDialog = LocalDialogHostState.currentOrThrow
         val pref = preferences.checkForBetas()
+        var pendingValue by remember { mutableStateOf<Boolean?>(null) }
+        pendingValue?.let { value ->
+            ConfirmDialog(
+                title = stringResource(MR.strings.warning),
+                message = stringResource(
+                    if (value) MR.strings.warning_enroll_into_beta else MR.strings.warning_unenroll_from_beta,
+                ),
+                onDismissRequest = { pendingValue = null },
+                onConfirm = { pref.set(value) },
+            )
+        }
 
         return Preference.PreferenceItem.SwitchPreference(
             pref = pref,
@@ -202,16 +228,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
             subtitle = stringResource(MR.strings.try_new_features),
             onValueChanged = {
                 if (it != BuildConfig.BETA) {
-                    scope.launch {
-                        alertDialog.simple {
-                            titleRes = MR.strings.warning
-                            textRes =
-                                if (it) MR.strings.warning_enroll_into_beta else MR.strings.warning_unenroll_from_beta
-                            onConfirm = {
-                                pref.set(it)
-                            }
-                        }
-                    }
+                    pendingValue = it
                     false
                 } else {
                     true
@@ -228,6 +245,23 @@ object SettingsAdvancedScreen : ComposableSettings() {
 
         val downloadManager: DownloadManager by injectLazy()
 
+        var showCleanupDialog by remember { mutableStateOf(false) }
+        if (showCleanupDialog) {
+            MultiChoiceDialog(
+                title = stringResource(MR.strings.clean_up_downloaded_chapters),
+                values = CleanupOption.entries.toSet(),
+                entries = CleanupOption.entries.associateWith { stringResource(it.titleRes) },
+                lockedEntries = setOf(CleanupOption.ORPHANED),
+                onValuesChange = {
+                    context.cleanupDownloads(
+                        removeRead = CleanupOption.READ in it,
+                        removeNonFavorite = CleanupOption.NOT_IN_LIBRARY in it,
+                    )
+                },
+                onDismissRequest = { showCleanupDialog = false },
+            )
+        }
+
         val children = buildList {
             add(
                 Preference.PreferenceItem.TextPreference(
@@ -240,9 +274,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.clean_up_downloaded_chapters),
                     subtitle = stringResource(MR.strings.delete_unused_chapters),
-                    onClick = {
-                        // TODO:
-                    },
+                    onClick = { showCleanupDialog = true },
                 ),
             )
             add(
@@ -264,6 +296,48 @@ object SettingsAdvancedScreen : ComposableSettings() {
             title = stringResource(MR.strings.data_management),
             preferenceItems = children,
         )
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    private fun Context.cleanupDownloads(removeRead: Boolean, removeNonFavorite: Boolean) {
+        if (cleanupJob?.isActive == true) return
+        toast(MR.strings.starting_cleanup)
+        cleanupJob = GlobalScope.launchIO {
+            val downloadManager: DownloadManager = Injekt.get()
+            val getChapter: GetChapter = Injekt.get()
+            val mangaList = Injekt.get<GetManga>().awaitAll()
+            val downloadProvider = DownloadProvider(this@cleanupDownloads)
+            var foldersCleared = 0
+
+            for (source in Injekt.get<SourceManager>().getOnlineSources()) {
+                val sourceManga = mangaList.filter { it.source == source.id }
+
+                for (mangaFolder in downloadManager.getMangaFolders(source)) {
+                    val manga = sourceManga.find { downloadProvider.getMangaDirName(it) == mangaFolder.name }
+                    if (manga == null) {
+                        // download is orphaned and not even in the db delete it if remove non favorited is enabled
+                        if (removeNonFavorite) {
+                            foldersCleared += 1 + (mangaFolder.listFiles()?.size ?: 0)
+                            mangaFolder.delete()
+                        }
+                        continue
+                    }
+                    val chapterList = getChapter.awaitAll(manga, false)
+                    foldersCleared +=
+                        downloadManager.cleanupChapters(chapterList, manga, source, removeRead, removeNonFavorite)
+                }
+            }
+            withUIContext {
+                toast(
+                    if (foldersCleared == 0) {
+                        getString(MR.strings.no_folders_to_cleanup)
+                    } else {
+                        getString(MR.plurals.cleanup_done, foldersCleared, foldersCleared)
+                    },
+                    Toast.LENGTH_LONG,
+                )
+            }
+        }
     }
 
     private fun Context.clearWebViewData() {
@@ -350,10 +424,28 @@ object SettingsAdvancedScreen : ComposableSettings() {
 
     @Composable
     private fun getExtensionGroup(basePreferences: BasePreferences): Preference.PreferenceGroup {
-        val scope = rememberCoroutineScope()
         val context = LocalContext.current
-        val alertDialog = LocalDialogHostState.currentOrThrow
+        val trustExtension: TrustExtension by injectLazy()
         val installerPref by basePreferences.extensionInstaller().collectAsState()
+
+        var showShizukuDialog by remember { mutableStateOf(false) }
+        if (showShizukuDialog) {
+            ConfirmDialog(
+                title = stringResource(MR.strings.ext_installer_shizuku),
+                message = stringResource(MR.strings.ext_installer_shizuku_unavailable_dialog),
+                confirmText = stringResource(MR.strings.download),
+                onDismissRequest = { showShizukuDialog = false },
+                onConfirm = { context.openInBrowser(ShizukuInstaller.downloadLink) },
+            )
+        }
+        var showRevokeDialog by remember { mutableStateOf(false) }
+        if (showRevokeDialog) {
+            ConfirmDialog(
+                title = stringResource(MR.strings.confirm_revoke_all_extensions),
+                onDismissRequest = { showRevokeDialog = false },
+                onConfirm = { trustExtension.revokeAll() },
+            )
+        }
 
         val children = buildList {
             add(
@@ -366,16 +458,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
                     onValueChanged = onChange@{
                         if (it == BasePreferences.ExtensionInstaller.SHIZUKU) {
                             return@onChange if (!context.isShizukuInstalled) {
-                                scope.launch {
-                                    alertDialog.simple {
-                                        titleRes = MR.strings.ext_installer_shizuku
-                                        textRes = MR.strings.ext_installer_shizuku_unavailable_dialog
-                                        confirmTextRes = MR.strings.download
-                                        onConfirm = {
-                                            context.openInBrowser(ShizukuInstaller.downloadLink)
-                                        }
-                                    }
-                                }
+                                showShizukuDialog = true
                                 false
                             } else {
                                 true
@@ -414,9 +497,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
             add(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.action_revoke_all_extensions),
-                    onClick = {
-                        // TODO:
-                    },
+                    onClick = { showRevokeDialog = true },
                 ),
             )
         }.toPersistentList()
@@ -451,7 +532,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
                     Preference.PreferenceItem.SwitchPreference(
                         pref = basePreferences.composeLibrary(),
                         title = stringResource(MR.strings.pref_use_compose_library),
-                        // FIXME: Add beta tag support to preference item
+                        isBeta = true,
                     ),
                 )
             }
@@ -464,21 +545,159 @@ object SettingsAdvancedScreen : ComposableSettings() {
     }
 
     @Composable
-    private fun getDeveloperGroup(): Preference.PreferenceGroup {
-        val navigator = LocalNavigator.currentOrThrow
+    private fun getReaderGroup(basePreferences: BasePreferences): Preference.PreferenceGroup {
+        val readerPreferences: ReaderPreferences by injectLazy()
+        val thresholds = GLUtil.CUSTOM_TEXTURE_LIMIT_OPTIONS.mapIndexed { index, option ->
+            option to if (index == 0) {
+                stringResource(MR.strings.pref_hardware_bitmap_threshold_default, option)
+            } else {
+                option.toString()
+            }
+        }.toMap().toImmutableMap()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.reader),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.ListPreference(
+                    pref = basePreferences.hardwareBitmapThreshold(),
+                    title = stringResource(MR.strings.pref_hardware_bitmap_threshold),
+                    subtitleProvider = { value, entries ->
+                        stringResource(MR.strings.pref_hardware_bitmap_threshold_summary, entries[value].orEmpty())
+                    },
+                    enabled = !ImageUtil.HARDWARE_BITMAP_UNSUPPORTED &&
+                        GLUtil.DEVICE_TEXTURE_LIMIT > GLUtil.SAFE_TEXTURE_LIMIT,
+                    entries = thresholds,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = basePreferences.alwaysDecodeLongStripWithSSIV(),
+                    title = stringResource(MR.strings.pref_always_decode_long_strip_with_ssiv),
+                    subtitle = stringResource(MR.strings.pref_always_decode_long_strip_with_ssiv_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = basePreferences.highQualityRenderer(),
+                    title = stringResource(MR.strings.pref_high_quality_renderer),
+                    subtitle = stringResource(MR.strings.pref_high_quality_renderer_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = readerPreferences.debugMode(),
+                    title = stringResource(MR.strings.pref_reader_debug_mode),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getLocalSourceGroup(): Preference.PreferenceGroup {
+        val sourcePreferences: SourcePreferences by injectLazy()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.local_source),
+            preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    pref = sourcePreferences.externalLocalSource(),
+                    title = stringResource(MR.strings.pref_external_local_source),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getDangerZoneGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.current
+
+        var showCrashDialog by remember { mutableStateOf(false) }
+        if (showCrashDialog) {
+            ConfirmDialog(
+                title = stringResource(MR.strings.warning),
+                message = "I told you this would crash the app, why would you want that?",
+                confirmText = "Crash it anyway",
+                dismissText = "Nevermind",
+                onDismissRequest = { showCrashDialog = false },
+                onConfirm = { throw RuntimeException("Fell into the void") },
+            )
+        }
+        var showPruneDialog by remember { mutableStateOf(false) }
+        if (showPruneDialog) {
+            ConfirmDialog(
+                title = "Are you sure?",
+                message = "Failed workers should clear out by itself eventually, " +
+                    "this option should only be used if you're being impatient and you know what you're doing.",
+                confirmText = "Prune",
+                dismissText = "Cancel",
+                onDismissRequest = { showPruneDialog = false },
+                onConfirm = { context.workManager.pruneWork() },
+            )
+        }
 
         val children = buildList {
             add(
                 Preference.PreferenceItem.TextPreference(
-                    title = "Storybook",
-                    onClick = { navigator.push(StoryBookScreen()) },
+                    title = "Crash the app!",
+                    subtitle = "To test crashes",
+                    onClick = { showCrashDialog = true },
                 ),
             )
+            add(
+                Preference.PreferenceItem.TextPreference(
+                    title = "Prune finished workers",
+                    subtitle = "In case worker stuck in FAILED state and you're too impatient to wait",
+                    onClick = { showPruneDialog = true },
+                ),
+            )
+            if (BuildConfig.FLAVOR == "dev" || BuildConfig.DEBUG) {
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Storybook",
+                        onClick = { navigator?.push(StoryBookScreen()) },
+                    ),
+                )
+            }
         }.toPersistentList()
 
         return Preference.PreferenceGroup(
-            title = "Danger Zone!",
+            title = "Danger zone!",
             preferenceItems = children,
         )
+    }
+
+    @Composable
+    private fun ConfirmDialog(
+        title: String,
+        onDismissRequest: () -> Unit,
+        onConfirm: () -> Unit,
+        message: String? = null,
+        confirmText: String = androidStringResource(AR.string.ok),
+        dismissText: String = androidStringResource(AR.string.cancel),
+    ) {
+        PreferenceAlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = title,
+            message = message,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onConfirm()
+                        onDismissRequest()
+                    },
+                ) {
+                    Text(text = confirmText)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRequest) {
+                    Text(text = dismissText)
+                }
+            },
+            content = {},
+        )
+    }
+
+    private var cleanupJob: Job? = null
+
+    private enum class CleanupOption(val titleRes: StringResource) {
+        ORPHANED(MR.strings.clean_orphaned_downloads),
+        READ(MR.strings.clean_read_downloads),
+        NOT_IN_LIBRARY(MR.strings.clean_read_manga_not_in_library),
     }
 }
