@@ -34,6 +34,7 @@ import com.bluelinelabs.conductor.Controller
 import dev.icerock.moko.resources.compose.stringResource
 import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import eu.kanade.tachiyomi.ui.setting.SettingsComposeController
+import eu.kanade.tachiyomi.ui.setting.controllers.SettingsAdvancedController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsAppearanceController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsBrowseController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsDataController
@@ -43,7 +44,6 @@ import eu.kanade.tachiyomi.ui.setting.controllers.SettingsLibraryController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsReaderController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsSecurityController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsTrackingController
-import eu.kanade.tachiyomi.ui.setting.controllers.search.SettingsSearchHelper
 import eu.kanade.tachiyomi.util.compose.LocalBackPress
 import eu.kanade.tachiyomi.util.lang.indexesOf
 import eu.kanade.tachiyomi.util.system.isLTR
@@ -155,9 +155,7 @@ private fun String.highlight(searchKey: String, color: Color): AnnotatedString =
 @Composable
 private fun getIndex(): List<SearchResultItem> {
     val context = LocalContext.current
-    // Advanced still opens as a View screen, its Compose version is the experimental one.
-    val legacyItems = remember(context) { SettingsSearchHelper.getAdvancedSettings(context) }
-    return legacyItems + settingControllers.flatMap { create ->
+    return settingControllers.flatMap { create ->
         val screen = remember(create) { create().getComposableSettings() }
         getSearchItems(context, screen, create)
     }
@@ -222,13 +220,14 @@ private fun Preference.PreferenceItem<*>.getSubtitle(): String? = when (this) {
     else -> subtitle
 }
 
-internal fun getLocalizedBreadcrumb(path: String, node: String?, resources: Resources): String = when {
+private fun getLocalizedBreadcrumb(path: String, node: String?, resources: Resources): String = when {
     node == null || node == path -> path
     resources.isLTR -> "$path > $node"
     else -> "$node < $path"
 }
 
 private val settingControllers = listOf<() -> SettingsComposeController>(
+    ::SettingsAdvancedController,
     ::SettingsDataController,
     ::SettingsBrowseController,
     ::SettingsDownloadController,
