@@ -1256,6 +1256,14 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
             (scheme == "mihon" && data?.host == "extension-store")
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Setting the attributes again after the window is added clears PRIVATE_FLAG_APP_PROGRESS_GENERATION_ALLOWED,
+        // so SystemUI sends the progress of the back gesture. ColorOS 17 keeps the touches at the screen edges for
+        // itself, which leaves the app unable to work it out and the predictive back animation not following the finger.
+        window.attributes = window.attributes
+    }
+
     override fun onProvideAssistContent(outContent: AssistContent) {
         super.onProvideAssistContent(outContent)
         when (val controller = router.backstack.lastOrNull()?.controller) {
