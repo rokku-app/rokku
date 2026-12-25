@@ -10,7 +10,6 @@ import androidx.preference.PreferenceManager
 import eu.kanade.tachiyomi.ui.setting.SettingsComposeController
 import eu.kanade.tachiyomi.ui.setting.SettingsControllerInterface
 import eu.kanade.tachiyomi.ui.setting.SettingsLegacyController
-import eu.kanade.tachiyomi.ui.setting.controllers.SettingsReaderController
 import eu.kanade.tachiyomi.ui.setting.controllers.SettingsTrackingController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAdvancedLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsAppearanceLegacyController
@@ -19,6 +18,7 @@ import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsDataLegacyContr
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsDownloadLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsGeneralLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsLibraryLegacyController
+import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsReaderLegacyController
 import eu.kanade.tachiyomi.ui.setting.controllers.legacy.SettingsSecurityLegacyController
 import eu.kanade.tachiyomi.util.system.isLTR
 import eu.kanade.tachiyomi.util.system.launchNow
@@ -47,7 +47,8 @@ object SettingsSearchHelper {
         // SettingsSecurityController::class,  // compose
         SettingsLibraryLegacyController::class,
         // SettingsLibraryController::class,  // compose
-        SettingsReaderController::class,
+        SettingsReaderLegacyController::class,
+        // SettingsReaderController::class,  // compose
         SettingsTrackingController::class,
     )
 
