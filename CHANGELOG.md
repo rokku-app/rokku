@@ -42,6 +42,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed shifted double pages being forgotten after rotating the device with the automatic page layout
 - Fixed the chapter list in the reader jumping back to the current chapter, and sometimes not showing the change, after marking a chapter as read or bookmarking it
 - Fixed entries missing from the grouped history and Recents when the last chapter read, or the newest one, was from a scanlator group you filtered out
+- Fixed sites opened in WebView seeing a phone when a source asks for a computer or a tablet
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
