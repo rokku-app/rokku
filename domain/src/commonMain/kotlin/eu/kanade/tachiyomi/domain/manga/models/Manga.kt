@@ -65,6 +65,19 @@ interface Manga : SManga {
             artist.isNullOrBlank() ||
             author?.contains(artist ?: "", true) == true
 
+    /**
+     * The copy given to sources, with the original details: a source may return it as is, and the ones edited by the
+     * user would then be saved as if they came from it.
+     */
+    override fun copy(): SManga = super.copy().also {
+        it.title = ogTitle
+        it.author = ogAuthor
+        it.artist = ogArtist
+        it.description = ogDesc
+        it.genre = ogGenre
+        it.status = ogStatus
+    }
+
     fun copyFrom(other: SManga) {
         thumbnail_url = other.thumbnail_url ?: thumbnail_url
 
@@ -217,17 +230,20 @@ interface Manga : SManga {
         get() = chapter_flags and CHAPTER_SORTING_MASK
         set(sort) = setChapterFlags(sort, CHAPTER_SORTING_MASK)
 
+    /**
+     * Uses the original details, since the ones edited by the user are saved apart and must not replace them.
+     */
     fun toMangaUpdate(): MangaUpdate {
         return MangaUpdate(
             id = id!!,
             source = source,
             url = url,
-            artist = artist,
-            author = author,
-            description = description,
-            genres = genre?.split(", ").orEmpty(),
-            title = title,
-            status = status,
+            artist = ogArtist,
+            author = ogAuthor,
+            description = ogDesc,
+            genres = ogGenre?.split(", ").orEmpty(),
+            title = ogTitle,
+            status = ogStatus,
             thumbnailUrl = thumbnail_url,
             favorite = favorite,
             lastUpdate = last_update,

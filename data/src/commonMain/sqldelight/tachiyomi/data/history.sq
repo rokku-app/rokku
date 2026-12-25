@@ -71,7 +71,10 @@ AND H.history_last_read > 0
 LEFT JOIN excluded_scanlators AS ES
 ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
-WHERE lower(M.title) LIKE '%' || :search || '%'
+WHERE (
+    lower(M.title) LIKE '%' || :search || '%'
+    OR M._id IN (SELECT manga_id FROM custom_manga_info WHERE lower(title) LIKE '%' || :search || '%')
+)
 AND (
     :apply_filter = 0 OR ES.scanlator IS NULL
 )
@@ -105,7 +108,10 @@ AND max_last_read.history_last_read > 0
 LEFT JOIN excluded_scanlators AS ES
 ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
-WHERE lower(M.title) LIKE '%' || :search || '%'
+WHERE (
+    lower(M.title) LIKE '%' || :search || '%'
+    OR M._id IN (SELECT manga_id FROM custom_manga_info WHERE lower(title) LIKE '%' || :search || '%')
+)
 AND (
     :apply_filter = 0 OR ES.scanlator IS NULL
 )
@@ -141,7 +147,10 @@ LEFT JOIN excluded_scanlators AS ES
 ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
 WHERE max_last_read.history_last_read > 0
-AND lower(title) LIKE '%' || :search || '%'
+AND (
+    lower(M.title) LIKE '%' || :search || '%'
+    OR M._id IN (SELECT manga_id FROM custom_manga_info WHERE lower(title) LIKE '%' || :search || '%')
+)
 AND (
     :include_read = 0 OR EXISTS (
         SELECT 1 FROM chapters AS unread
@@ -180,7 +189,10 @@ ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
 WHERE favorite = 1
 AND C.date_fetch > M.date_added
-AND lower(title) LIKE '%' || :search || '%'
+AND (
+    lower(M.title) LIKE '%' || :search || '%'
+    OR M._id IN (SELECT manga_id FROM custom_manga_info WHERE lower(title) LIKE '%' || :search || '%')
+)
 AND (
     :apply_filter = 0 OR ES.scanlator IS NULL
 )
@@ -222,7 +234,10 @@ JOIN (
         NULL AS likes
 ) AS C
 WHERE favorite = 1
-AND lower(title) LIKE '%' || :search || '%'
+AND (
+    lower(M.title) LIKE '%' || :search || '%'
+    OR M._id IN (SELECT manga_id FROM custom_manga_info WHERE lower(title) LIKE '%' || :search || '%')
+)
 
 ORDER BY history_last_read DESC
 LIMIT :limit OFFSET :offset;

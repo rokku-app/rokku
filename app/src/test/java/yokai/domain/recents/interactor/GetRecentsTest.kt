@@ -4,9 +4,12 @@ import eu.kanade.tachiyomi.data.database.models.ChapterImpl
 import eu.kanade.tachiyomi.data.database.models.HistoryImpl
 import eu.kanade.tachiyomi.data.database.models.MangaChapterHistory
 import eu.kanade.tachiyomi.data.database.models.MangaImpl
+import eu.kanade.tachiyomi.domain.manga.models.Manga
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -48,5 +51,19 @@ class GetRecentsTest {
 
         getRecents.awaitBySeries(filterScanlators = true, isResuming = false, search = "тест", offset = 50L)
             .map { it.manga.title } shouldContainExactly (51..100).map { "Тест $it" }
+    }
+
+    @Test
+    fun `search with non-ascii letters finds both the original and the edited title`() = runTest {
+        val edited = mockk<Manga> {
+            every { ogTitle } returns "Éclair"
+            every { title } returns "Тест"
+        }
+        coEvery { historyRepository.getRecentsUngrouped(false, "", -1L, 0L) } returns
+            listOf(MangaChapterHistory(edited, ChapterImpl(), HistoryImpl()))
+
+        listOf("éclair", "тест").forEach {
+            getRecents.awaitUngrouped(filterScanlators = false, isResuming = false, search = it).size shouldBe 1
+        }
     }
 }

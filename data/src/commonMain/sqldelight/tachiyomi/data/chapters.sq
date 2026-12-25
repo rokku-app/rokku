@@ -97,7 +97,10 @@ ON C.manga_id = ES.manga_id
 AND C.scanlator = ES.scanlator
 WHERE M.favorite = 1
 AND C.date_fetch > M.date_added
-AND lower(M.title) LIKE '%' || :search || '%'
+AND (
+    lower(M.title) LIKE '%' || :search || '%'
+    OR M._id IN (SELECT manga_id FROM custom_manga_info WHERE lower(title) LIKE '%' || :search || '%')
+)
 AND (
     :apply_filter = 0 OR ES.scanlator IS NULL
 )
