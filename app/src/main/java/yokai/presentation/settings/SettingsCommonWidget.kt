@@ -103,14 +103,16 @@ fun PreferenceScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val highlightKey = ComposableSettings.highlightKey
+    val highlightGroup = ComposableSettings.highlightGroup
     if (highlightKey != null) {
         LaunchedEffect(Unit) {
-            val i = items.findHighlightedIndex(highlightKey)
+            val i = items.findHighlightedIndex(highlightKey, highlightGroup)
             if (i >= 0) {
                 delay(0.5.seconds)
                 listState.animateScrollToItem(i)
             }
             ComposableSettings.highlightKey = null
+            ComposableSettings.highlightGroup = null
         }
     }
 
@@ -135,7 +137,10 @@ fun PreferenceScreen(
                         }
                     }
                     items(preference.preferenceItems) { item ->
-                        PreferenceItem(item = item, highlightKey = highlightKey)
+                        PreferenceItem(
+                            item = item,
+                            highlightKey = highlightKey.takeIf { preference.isHighlighted(highlightGroup) },
+                        )
                     }
                     item {
                         if (i < items.lastIndex && !legacyStyle) {
@@ -152,12 +157,12 @@ fun PreferenceScreen(
     }
 }
 
-private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
+private fun List<Preference>.findHighlightedIndex(highlightKey: String, highlightGroup: String?): Int {
     return flatMap {
         if (it is Preference.PreferenceGroup) {
             buildList<String?> {
                 add(null) // Header
-                addAll(it.preferenceItems.map { groupItem -> groupItem.title })
+                addAll(it.preferenceItems.map { item -> item.title.takeIf { _ -> it.isHighlighted(highlightGroup) } })
                 add(null) // Spacer
             }
         } else {
@@ -165,3 +170,6 @@ private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
         }
     }.indexOfFirst { it == highlightKey }
 }
+
+private fun Preference.PreferenceGroup.isHighlighted(highlightGroup: String?): Boolean =
+    highlightGroup == null || title == highlightGroup

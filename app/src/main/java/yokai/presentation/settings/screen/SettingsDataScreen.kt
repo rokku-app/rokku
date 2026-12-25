@@ -161,6 +161,11 @@ object SettingsDataScreen : ComposableSettings() {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.CustomPreference(
                     title = stringResource(MR.strings.backup_and_restore),
+                    searchEntries = persistentMapOf(
+                        stringResource(MR.strings.create_backup) to stringResource(MR.strings.can_be_used_to_restore),
+                        stringResource(MR.strings.restore_backup) to
+                            stringResource(MR.strings.restore_from_backup_file),
+                    ),
                 ) {
                     BasePreferenceWidget(
                         subcomponent = {
