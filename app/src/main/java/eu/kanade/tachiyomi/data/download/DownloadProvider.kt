@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
+import co.touchlab.kermit.Logger
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.domain.manga.models.Manga
@@ -18,6 +19,7 @@ import uy.kohesive.injekt.injectLazy
 import yokai.domain.storage.StorageManager
 import yokai.i18n.MR
 import yokai.util.lang.getString
+import java.io.IOException
 
 /**
  * This class is used to provide the directories where the downloads should be saved.
@@ -134,12 +136,17 @@ class DownloadProvider(private val context: Context) {
     }
      */
 
-    fun renameMangaFolder(from: String, to: String, sourceId: Long) {
+    fun renameMangaFolder(from: String, to: String, sourceId: Long): Boolean {
         val sourceManager by injectLazy<SourceManager>()
-        val source = sourceManager.get(sourceId) ?: return
-        val sourceDir = findSourceDir(source)
-        val mangaDir = sourceDir?.findFile(DiskUtil.buildValidFilename(from))
-        mangaDir?.renameTo(to)
+        val source = sourceManager.get(sourceId) ?: return false
+        val sourceDir = findSourceDir(source) ?: return false
+        val oldName = DiskUtil.buildValidFilename(from)
+        val newName = DiskUtil.buildValidFilename(to)
+        if (oldName == newName) return false
+
+        val oldDir = sourceDir.findFile(oldName) ?: return false
+        val newDir = if (oldName.equals(newName, ignoreCase = true)) null else sourceDir.findFile(newName)
+        return if (newDir == null) oldDir.renameTo(newName) else oldDir.moveChaptersTo(newDir)
     }
 
     /**
@@ -264,3 +271,43 @@ class DownloadProvider(private val context: Context) {
 }
 
 class InvalidDownloadLocationException(message: String) : Exception(message)
+
+/**
+ * Moves the chapters of this directory to [target], leaving behind the ones it already has. A chapter is only deleted
+ * here after all of it was copied.
+ *
+ * @return whether any chapter was moved.
+ */
+internal fun UniFile.moveChaptersTo(target: UniFile): Boolean {
+    var moved = false
+    try {
+        listFiles().orEmpty().forEach { chapter ->
+            val name = chapter.name ?: return@forEach
+            if (target.findFile(name) != null) return@forEach
+            val tmpName = name + Downloader.TMP_DIR_SUFFIX
+            target.findFile(tmpName)?.delete()
+            if (chapter.copyTo(target, tmpName) && target.findFile(tmpName)?.renameTo(name) == true) {
+                chapter.delete()
+                moved = true
+            } else {
+                target.findFile(tmpName)?.delete()
+            }
+        }
+        if (moved && listFiles()?.isEmpty() == true) delete()
+    } catch (e: IOException) {
+        Logger.e(e) { "Failed to move the downloaded chapters" }
+    }
+    return moved
+}
+
+private fun UniFile.copyTo(dir: UniFile, name: String): Boolean {
+    if (isDirectory) {
+        // Unreadable directories are also listed as empty
+        val files = listFiles()?.takeIf { it.isNotEmpty() } ?: return false
+        val copy = dir.createDirectory(name) ?: return false
+        return files.all { file -> file.name?.let { file.copyTo(copy, it) } == true }
+    }
+    val copy = dir.createFile(name) ?: return false
+    openInputStream().use { input -> copy.openOutputStream().use { input.copyTo(it) } }
+    return copy.length() == length()
+}
