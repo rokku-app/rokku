@@ -45,6 +45,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
 - Fixed a crash when installing an extension while the device's storage was unavailable; the install now fails with an error instead
+- Fixed search results sometimes showing blank cards or another entry's cover and title while sources are loading
 
 ## [1.9.1]
 

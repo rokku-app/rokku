@@ -7,7 +7,6 @@ import eu.davidea.flexibleadapter.items.AbstractFlexibleItem
 import eu.davidea.flexibleadapter.items.IFlexible
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.domain.manga.models.Manga
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -24,7 +23,6 @@ class GlobalSearchMangaItem(
     var manga: Manga = initialManga
         private set
     private val scope = MainScope()
-    private var job: Job? = null
 
     override fun getLayoutRes(): Int {
         return R.layout.source_global_search_controller_card_item
@@ -40,9 +38,9 @@ class GlobalSearchMangaItem(
         position: Int,
         payloads: MutableList<Any?>?,
     ) {
-        if (job == null) holder.bind(manga, isDuplicate)
-        job?.cancel()
-        job = scope.launch {
+        holder.updateJob?.cancel()
+        holder.bind(manga, isDuplicate)
+        holder.updateJob = scope.launch {
             mangaFlow.collectLatest {
                 manga = it ?: return@collectLatest
                 holder.bind(manga, isDuplicate)
@@ -55,8 +53,8 @@ class GlobalSearchMangaItem(
         holder: GlobalSearchMangaHolder?,
         position: Int,
     ) {
-        job?.cancel()
-        job = null
+        holder?.updateJob?.cancel()
+        holder?.updateJob = null
     }
 
     override fun equals(other: Any?): Boolean {
