@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
 import eu.kanade.tachiyomi.ui.migration.manga.process.MigratingManga.SearchResult
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
+import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchUI
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -76,14 +76,15 @@ class MigrationListPresenter(
 
     override fun onCreate() {
         super.onCreate()
-        presenterScope.launch {
+        // Sources can block their thread, which on Dispatchers.Default starves the rest of the app
+        presenterScope.launchIO {
             val mangas = config.mangaIds.mapNotNull { id ->
                 val manga = getManga.awaitById(id) ?: return@mapNotNull null
                 MigratingManga(
                     manga = manga,
                     source = sourceManager.getOrStub(manga.source),
                     migrationScope = CoroutineScope(
-                        SupervisorJob(presenterScope.coroutineContext.job) + Dispatchers.Default,
+                        SupervisorJob(presenterScope.coroutineContext.job) + Dispatchers.IO,
                     ),
                 )
             }
@@ -146,7 +147,7 @@ class MigrationListPresenter(
 
     private suspend fun searchSourceWithMost(manga: Manga, sources: List<CatalogueSource>): Manga? {
         val sourceSemaphore = Semaphore(3)
-        return withContext(Dispatchers.Default) {
+        return withIOContext {
             sources.map { source ->
                 async source@{
                     sourceSemaphore.withPermit {

@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.UriType
 import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
 import eu.kanade.tachiyomi.util.system.launchIO
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
@@ -100,12 +101,16 @@ open class GlobalSearchPresenter(
     val openManga = openMangaChannel.receiveAsFlow()
 
     // Guards the results (and the `loadTime` map they are sorted by) below --
-    // up to 5 sources can finish concurrently on Dispatchers.Default's real thread pool, and
+    // up to 5 sources can finish concurrently on searchDispatcher's threads, and
     // without this, two near-simultaneous completions can race: both read the same `items`
     // snapshot, and the second write silently discards the first source's result.
     private val itemsMutex = Mutex()
 
     private val semaphore = Semaphore(5)
+
+    // Sources can block their thread. This has its own threads, so stuck ones don't use up the
+    // ones of Dispatchers.Default or Dispatchers.IO, which the rest of the app needs
+    private val searchDispatcher = Dispatchers.IO.limitedParallelism(5)
 
     override fun onCreate() {
         super.onCreate()
@@ -223,7 +228,7 @@ open class GlobalSearchPresenter(
         }
         val pinnedSourceIds = preferences.pinnedCatalogues().get()
 
-        fetchSourcesJob = presenterScope.launch {
+        fetchSourcesJob = presenterScope.launch(searchDispatcher) {
             sources.forEach { source ->
                 launch {
                     semaphore.withPermit {
@@ -358,12 +363,12 @@ open class GlobalSearchPresenter(
         this.query = query
         urlSearchQuery = query
         _state.update { it.copy(searchQuery = query, isResolvingUrl = true) }
-        urlSearchJob = presenterScope.launch {
+        urlSearchJob = presenterScope.launchIO {
             try {
                 val (source, sManga) = if (resolvableSource != null) {
                     val resolvedManga = resolveManga(resolvableSource, query) ?: run {
                         onUrlSearchFailed(query)
-                        return@launch
+                        return@launchIO
                     }
                     resolvableSource to resolvedManga
                 } else {
@@ -371,11 +376,11 @@ open class GlobalSearchPresenter(
                     val results = source.getSearchManga(1, query, source.getFilterList()).mangas
                     val resolvedManga = results.singleOrNull() ?: run {
                         onUrlSearchFailed(query)
-                        return@launch
+                        return@launchIO
                     }
                     source to resolvedManga
                 }
-                val manga = networkToLocalManga(sManga, source.id) ?: return@launch
+                val manga = networkToLocalManga(sManga, source.id) ?: return@launchIO
                 // Leave manga.initialized as-is (don't fetch details/chapters here) -- same as
                 // the normal single-result-search shortcut below, so MangaDetailsController's own
                 // presenter does the full fetch (including chapters) when it opens.
