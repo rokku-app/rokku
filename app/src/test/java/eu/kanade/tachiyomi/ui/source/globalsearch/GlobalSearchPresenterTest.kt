@@ -213,8 +213,9 @@ class GlobalSearchPresenterTest {
     }
 
     @Test
-    fun `sources that block their thread don't starve the default dispatcher`() {
-        val threads = Runtime.getRuntime().availableProcessors()
+    fun `sources that block their thread don't starve the shared dispatchers`() {
+        // More than Dispatchers.IO has by default, which is also more than Dispatchers.Default has
+        val threads = maxOf(64, Runtime.getRuntime().availableProcessors()) + 1
         val blocked = CountDownLatch(threads)
         val release = CountDownLatch(1)
         // Each presenter searches 5 sources at once
@@ -235,9 +236,11 @@ class GlobalSearchPresenterTest {
             presenters.forEach { it.search("manga") }
             assertTrue(blocked.await(10, TimeUnit.SECONDS), "Sources weren't searched")
 
-            val ran = CountDownLatch(1)
-            CoroutineScope(Dispatchers.Default).launch { ran.countDown() }
-            assertTrue(ran.await(5, TimeUnit.SECONDS), "Dispatchers.Default has no free thread")
+            listOf(Dispatchers.Default, Dispatchers.IO).forEach { dispatcher ->
+                val ran = CountDownLatch(1)
+                CoroutineScope(dispatcher).launch { ran.countDown() }
+                assertTrue(ran.await(5, TimeUnit.SECONDS), "$dispatcher has no free thread")
+            }
         } finally {
             release.countDown()
             presenters.forEach { it.onDestroy() }

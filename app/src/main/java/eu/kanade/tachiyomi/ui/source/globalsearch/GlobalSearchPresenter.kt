@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchUI
 import eu.kanade.tachiyomi.util.system.withUIContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -89,12 +90,16 @@ open class GlobalSearchPresenter(
     var items: List<GlobalSearchItem> = emptyList()
 
     // Guards the read-modify-write of `items` (and the `loadTime` map it sorts by) below --
-    // up to 5 sources can finish concurrently on Dispatchers.IO's real thread pool, and
+    // up to 5 sources can finish concurrently on searchDispatcher's threads, and
     // without this, two near-simultaneous completions can race: both read the same `items`
     // snapshot, and the second write silently discards the first source's result.
     private val itemsMutex = Mutex()
 
     private val semaphore = Semaphore(5)
+
+    // Sources can block their thread. This has its own threads, so stuck ones don't use up the
+    // ones of Dispatchers.Default or Dispatchers.IO, which the rest of the app needs
+    private val searchDispatcher = Dispatchers.IO.limitedParallelism(5)
 
     override fun onCreate() {
         super.onCreate()
@@ -219,8 +224,7 @@ open class GlobalSearchPresenter(
         val pinnedSourceIds = preferences.pinnedCatalogues().get()
 
         fetchSourcesJob?.cancel()
-        // Sources can block their thread, which on Dispatchers.Default starves the rest of the app
-        fetchSourcesJob = presenterScope.launchIO {
+        fetchSourcesJob = presenterScope.launch(searchDispatcher) {
             sources.forEach { source ->
                 launch mainLaunch@{
                     semaphore.withPermit {
