@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.manga.MangaCoverMetadata
+import eu.kanade.tachiyomi.util.system.ImageUtil
 import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.Request
@@ -133,6 +134,7 @@ class MangaCoverFetcher(
                 val snapshotCoverCache = moveSnapshotToCoverCache(snapshot, coverFile)
                 if (snapshotCoverCache != null) {
                     // Read from cover cache after added to library
+                    snapshot.close()
                     setRatioAndColorsInScope(mangaId, url, isInLibrary, UniFile.fromFile(snapshotCoverCache))
                     return fileLoader(snapshotCoverCache)
                 }
@@ -154,12 +156,14 @@ class MangaCoverFetcher(
                 val responseCoverCache = writeResponseToCoverCache(response, coverFile)
                 setRatioAndColorsInScope(mangaId, url, isInLibrary)
                 if (responseCoverCache != null) {
+                    responseBody.close()
                     return fileLoader(responseCoverCache)
                 }
 
                 // Read from disk cache
                 snapshot = writeToDiskCache(response)
                 if (snapshot != null) {
+                    responseBody.close()
                     return SourceFetchResult(
                         source = snapshot.toImageSource(),
                         mimeType = "image/*",
@@ -189,6 +193,14 @@ class MangaCoverFetcher(
         if (!response.isSuccessful && response.code != HttpURLConnection.HTTP_NOT_MODIFIED) {
             response.close()
             throw IOException("HTTP ${response.code} ${response.message} (url=$url)")
+        }
+        // Sources can answer with a web page instead of the cover (e.g. a shutdown notice), which
+        // would replace the cached cover. Checks the content too, since images can be sent as HTML
+        if (response.body.contentType()?.subtype == "html" &&
+            ImageUtil.findImageType(response.body.source().peek().inputStream()) == null
+        ) {
+            response.close()
+            throw IOException("Got a web page instead of a cover (url=$url)")
         }
         return response
     }
