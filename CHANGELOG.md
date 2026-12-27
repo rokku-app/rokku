@@ -47,6 +47,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed a crash when installing an extension while the device's storage was unavailable; the install now fails with an error instead
 - Fixed library covers being replaced by a plain color when a source sends a web page instead of the cover ([@IMXEren](https://github.com/IMXEren))
 - Fixed the app freezing (app-not-responding) when several sources stopped responding during a global search or migration ([@IMXEren](https://github.com/IMXEren))
+- Fixed search results sometimes showing blank cards or another entry's cover and title while sources are loading ([@IMXEren](https://github.com/IMXEren))
 
 ## [1.9.1]
 

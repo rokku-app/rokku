@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.getResourceColor
 import eu.kanade.tachiyomi.util.view.makeShapeCorners
 import eu.kanade.tachiyomi.util.view.setCards
+import kotlinx.coroutines.Job
 import yokai.domain.manga.models.MangaCover
 import yokai.domain.manga.models.cover
 import yokai.presentation.theme.YokaiTheme
@@ -33,6 +34,10 @@ class GlobalSearchMangaHolder(view: View, adapter: GlobalSearchCardAdapter) :
     // to a different item already. Coil's Compose integration scopes the request to composition
     // state instead, sidestepping that race entirely.
     private var cover by mutableStateOf(MangaCover(0L, 0L, "", 0L, false))
+
+    // Kept here instead of in the item: FlexibleAdapter looks up the item to unbind by position,
+    // which an invalidated holder no longer has, so the item can miss its unbind
+    var updateJob: Job? = null
 
     init {
         binding.itemImage.setContent {
