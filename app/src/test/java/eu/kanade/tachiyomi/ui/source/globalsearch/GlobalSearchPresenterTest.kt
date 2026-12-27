@@ -9,19 +9,23 @@ import eu.kanade.tachiyomi.ui.migration.SearchPresenter
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 /**
  * Regression coverage for the race condition fixed by guarding `items`/`loadTime` with
  * `itemsMutex` in [GlobalSearchPresenter.search]: up to 5 sources resolve concurrently on
- * [Dispatchers.Default]'s real thread pool, and without the lock, two near-simultaneous
+ * [Dispatchers.IO]'s real thread pool, and without the lock, two near-simultaneous
  * completions can race on the shared `items` list -- the second write silently discards the
  * first source's result.
  */
@@ -99,7 +103,7 @@ class GlobalSearchPresenterTest {
     fun `search does not lose results when many sources finish concurrently`() = runBlocking {
         val sourceCount = 30
         // A handful of distinct, very short delays so a lot of sources land on
-        // Dispatchers.Default's thread pool within the same few milliseconds of each other --
+        // Dispatchers.IO's thread pool within the same few milliseconds of each other --
         // the exact window the race needs to drop a result.
         val sources = (1..sourceCount).map { fakeSource(it.toLong(), delayMs = Random.nextLong(0, 4)) }
         val presenter = buildPresenter(sources)
@@ -198,5 +202,40 @@ class GlobalSearchPresenterTest {
                 "GlobalSearchPresenter's Mutex-guarded implementation",
         )
         assertEquals(GlobalSearchPresenter::class.java, SearchPresenter::class.java.superclass)
+    }
+
+    @Test
+    fun `sources that block their thread don't starve the shared dispatchers`() {
+        // More than Dispatchers.IO has by default, which is also more than Dispatchers.Default has
+        val threads = maxOf(64, Runtime.getRuntime().availableProcessors()) + 1
+        val blocked = CountDownLatch(threads)
+        val release = CountDownLatch(1)
+        // Each presenter searches 5 sources at once
+        val presenters = List(threads / 5 + 1) {
+            val sources = (1L..5L).map { id ->
+                fakeSource(id, 0).also { source ->
+                    coEvery { source.getSearchManga(any(), any(), any()) } coAnswers {
+                        blocked.countDown()
+                        release.await()
+                        MangasPage(emptyList(), false)
+                    }
+                }
+            }
+            buildPresenter(sources)
+        }
+
+        try {
+            presenters.forEach { it.search("manga") }
+            assertTrue(blocked.await(10, TimeUnit.SECONDS), "Sources weren't searched")
+
+            listOf(Dispatchers.Default, Dispatchers.IO).forEach { dispatcher ->
+                val ran = CountDownLatch(1)
+                CoroutineScope(dispatcher).launch { ran.countDown() }
+                assertTrue(ran.await(5, TimeUnit.SECONDS), "$dispatcher has no free thread")
+            }
+        } finally {
+            release.countDown()
+            presenters.forEach { it.onDestroy() }
+        }
     }
 }
