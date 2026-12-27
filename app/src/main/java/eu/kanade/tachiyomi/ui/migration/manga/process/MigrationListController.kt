@@ -83,7 +83,7 @@ class MigrationListController(bundle: Bundle? = null) :
 
     private var adapter: MigrationProcessAdapter? = null
 
-    override val coroutineContext: CoroutineContext = Job() + Dispatchers.Default
+    override val coroutineContext: CoroutineContext = Job() + Dispatchers.IO
 
     val config = args.getParcelableCompat(CONFIG_EXTRA, MigrationProcedureConfig::class.java)
 

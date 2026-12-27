@@ -26,8 +26,9 @@ class MigratingManga(
 
     // A proper CoroutineScope (not just a CoroutineContext) so it can be
     // cleanly cancelled and its children are tracked. SupervisorJob means
-    // one failing source search doesn't cancel sibling searches.
-    val migrationScope = CoroutineScope(parentContext + SupervisorJob() + Dispatchers.Default)
+    // one failing source search doesn't cancel sibling searches. On IO because sources can block
+    // their thread, which on Dispatchers.Default starves the rest of the app.
+    val migrationScope = CoroutineScope(parentContext + SupervisorJob() + Dispatchers.IO)
 
     // Keep a context reference for call sites that need CoroutineContext directly.
     val migrationJob: CoroutineContext get() = migrationScope.coroutineContext
