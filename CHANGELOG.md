@@ -25,6 +25,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Added more entry details below the description, for sources that provide them: rating, views, likes, followers, content rating, languages, alternative titles, links and other information
 - Added support for sources that tell which reading mode an entry uses; it applies the first time you open the entry, and your own choice still wins
 - Added the source's match to tracker searches: when the source knows the entry on that tracker, it comes first and already marked
+- Added a last step to the first launch setup with the getting started guide and a shortcut to restore a backup, for anyone reinstalling or moving from another app
 
 ### Changes
 - Going back to an earlier version now keeps the library working, instead of crashing on launch because the database is newer; this works for going back to this version or later, not to 1.9.1 and earlier

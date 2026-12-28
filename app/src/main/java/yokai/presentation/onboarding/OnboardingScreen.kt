@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.R
 import soup.compose.material.motion.animation.materialSharedAxisX
 import soup.compose.material.motion.animation.rememberSlideDistance
 import yokai.i18n.MR
+import yokai.presentation.onboarding.steps.GuidesStep
 import yokai.presentation.onboarding.steps.PermissionStep
 import yokai.presentation.onboarding.steps.StorageStep
 import yokai.presentation.onboarding.steps.ThemeStep
@@ -32,6 +33,7 @@ import yokai.util.lang.getString
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit = {},
+    onRestoreBackup: () -> Unit = {},
 ) {
     val slideDistance = rememberSlideDistance()
 
@@ -41,6 +43,7 @@ fun OnboardingScreen(
             ThemeStep(),
             StorageStep(),
             PermissionStep(),
+            GuidesStep(onRestoreBackup = onRestoreBackup),
         )
     }
     val isLastStep = currentStep == steps.lastIndex

@@ -21,6 +21,8 @@
     <string name="onboarding_permission_ignore_battery_opts">Background battery usage</string>
     <string name="onboarding_permission_ignore_battery_opts_description">Avoid interruptions to long-running library updates, downloads, and backup restores</string>
     <string name="onboarding_permission_action_grant">Grant</string>
+    <string name="onboarding_guides_new_user">New to %1$s? We recommend checking out the getting started guide.</string>
+    <string name="onboarding_guides_returning_user">Reinstalling %1$s or moving from another app?</string>
     <string name="no_location_set">No storage location set</string>
     <string name="invalid_location">Invalid location: %s</string>
     <string name="invalid_location_generic">Invalid location</string>
