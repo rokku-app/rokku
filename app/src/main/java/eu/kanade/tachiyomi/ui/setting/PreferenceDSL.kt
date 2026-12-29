@@ -24,8 +24,6 @@ import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.startAuthentication
 import eu.kanade.tachiyomi.util.system.getResourceColor
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.widget.preference.AdaptiveTitlePreferenceCategory
-import eu.kanade.tachiyomi.widget.preference.EditTextResetPreference
-import eu.kanade.tachiyomi.widget.preference.IntListMatPreference
 import eu.kanade.tachiyomi.widget.preference.ListMatPreference
 import eu.kanade.tachiyomi.widget.preference.MultiListMatPreference
 import eu.kanade.tachiyomi.widget.preference.TriStateListPreference
@@ -38,10 +36,6 @@ annotation class DSL
 
 inline fun PreferenceManager.newScreen(block: (@DSL PreferenceScreen).() -> Unit): PreferenceScreen {
     return createPreferenceScreen(context).also { it.block() }
-}
-
-inline fun PreferenceGroup.preferenceLongClickable(block: (@DSL LongClickablePreference).() -> Unit): Preference {
-    return initThenAdd(LongClickablePreference(context), block)
 }
 
 inline fun PreferenceGroup.preference(block: (@DSL Preference).() -> Unit): Preference {
@@ -60,10 +54,6 @@ inline fun PreferenceGroup.checkBoxPreference(block: (@DSL CheckBoxPreference).(
     return initThenAdd(CheckBoxPreference(context), block)
 }
 
-inline fun PreferenceGroup.editTextPreference(activity: Activity?, block: (@DSL EditTextResetPreference).() -> Unit): EditTextResetPreference {
-    return initThenAdd(EditTextResetPreference(activity, context), block) // .also(::initDialog)
-}
-
 inline fun PreferenceGroup.dropDownPreference(block: (@DSL DropDownPreference).() -> Unit): DropDownPreference {
     return initThenAdd(DropDownPreference(context), block).also(::initDialog)
 }
@@ -74,13 +64,6 @@ inline fun PreferenceGroup.listPreference(
     -> Unit,
 ): ListMatPreference {
     return initThenAdd(ListMatPreference(activity, context), block)
-}
-
-inline fun PreferenceGroup.intListPreference(
-    activity: Activity?,
-    block: (@DSL IntListMatPreference).() -> Unit,
-): IntListMatPreference {
-    return initThenAdd(IntListMatPreference(activity, context), block)
 }
 
 inline fun PreferenceGroup.multiSelectListPreferenceMat(
@@ -166,13 +149,6 @@ inline fun <P : Preference> PreferenceGroup.addThenInit(p: P, block: P.() -> Uni
     }
 }
 
-inline fun LongClickablePreference.onLongClick(crossinline block: () -> Unit) {
-    onPreferenceLongClickListener = {
-        block()
-        true
-    }
-}
-
 inline fun Preference.onClick(crossinline block: () -> Unit) {
     setOnPreferenceClickListener {
         block()
@@ -223,11 +199,6 @@ fun TriStateListPreference.bindTo(
     key = includePreference.key()
     excludeKey = excludePreference.key()
     defaultValue = includePreference.defaultValue() to excludePreference.defaultValue()
-}
-
-fun <T> IntListMatPreference.bindTo(preference: eu.kanade.tachiyomi.core.preference.Preference<T>) {
-    key = preference.key()
-    defaultValue = preference.defaultValue()
 }
 
 fun SwitchPreferenceCompat.requireAuthentication(

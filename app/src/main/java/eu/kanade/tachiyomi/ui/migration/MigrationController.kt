@@ -1,73 +1,74 @@
 package eu.kanade.tachiyomi.ui.migration
 
-import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
-import androidx.core.view.doOnNextLayout
-import eu.davidea.flexibleadapter.FlexibleAdapter
-import eu.davidea.flexibleadapter.items.IFlexible
-import eu.kanade.tachiyomi.R
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import eu.kanade.tachiyomi.data.preference.PreferenceValues
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.databinding.MigrationControllerBinding
-import eu.kanade.tachiyomi.ui.base.controller.BaseCoroutineController
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.ui.base.controller.BaseComposeController
 import eu.kanade.tachiyomi.ui.migration.manga.design.PreMigrationController
-import eu.kanade.tachiyomi.ui.source.BrowseController
 import eu.kanade.tachiyomi.util.system.launchUI
-import eu.kanade.tachiyomi.util.system.openInBrowser
-import eu.kanade.tachiyomi.util.view.activityBinding
-import eu.kanade.tachiyomi.util.view.scrollViewWith
-import eu.kanade.tachiyomi.widget.LinearLayoutManagerAccurateOffset
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.domain.manga.interactor.GetManga
-import yokai.i18n.MR
-import yokai.util.lang.getString
+import yokai.presentation.browse.MigrateMangaScreen
+import yokai.presentation.browse.MigrateSourceScreen
 
 class MigrationController :
-    BaseCoroutineController<MigrationControllerBinding, MigrationPresenter>(),
-    FlexibleAdapter.OnItemClickListener,
-    SourceAdapter.OnAllClickListener,
+    BaseComposeController(),
     BaseMigrationInterface {
 
-    private var adapter: FlexibleAdapter<IFlexible<*>>? = null
+    private val presenter = MigrationPresenter()
 
-    private var title: String? = null
-        set(value) {
-            field = value
-            setTitle()
-        }
-
-    override val presenter = MigrationPresenter()
-
-    override fun createBinding(inflater: LayoutInflater) = MigrationControllerBinding.inflate(inflater)
+    // All of these outlive the view, which is gone while a migration started from here is on screen.
+    private var sources by mutableStateOf<List<SourceItem>?>(null)
+    private var selectedSource by mutableStateOf<SelectedSource?>(null)
+    private var sorting by mutableStateOf(PreferenceValues.MigrationSourceOrder.fromPreference(presenter.preferences))
+    private val sourceListState = LazyListState()
 
     override fun onViewCreated(view: View) {
         super.onViewCreated(view)
-        scrollViewWith(binding.migrationRecycler, padBottom = true)
-
-        adapter = FlexibleAdapter(null, this)
-        binding.migrationRecycler.layoutManager = LinearLayoutManagerAccurateOffset(view.context)
-        binding.migrationRecycler.adapter = adapter
+        presenter.attachView(this)
+        presenter.onCreate()
     }
 
-    override fun onDestroyView(view: View) {
-        adapter = null
-        super.onDestroyView(view)
+    override fun onDestroy() {
+        super.onDestroy()
+        presenter.onDestroy()
     }
 
-    override fun getTitle(): String? {
-        return title
+    @Composable
+    override fun ScreenContent() {
+        val selectedSource = selectedSource
+        if (selectedSource != null) {
+            MigrateMangaScreen(
+                title = selectedSource.name,
+                mangas = selectedSource.mangas,
+                listState = selectedSource.listState,
+                sorting = sorting,
+                onChangeSorting = ::changeSorting,
+                onClickItem = { startMigration(listOf(it.manga.id!!)) },
+            )
+        } else {
+            MigrateSourceScreen(
+                sources = sources,
+                listState = sourceListState,
+                sorting = sorting,
+                onChangeSorting = ::changeSorting,
+                onClickItem = presenter::setSelectedSource,
+                onClickAll = ::migrateAll,
+            )
+        }
     }
 
-    override fun canStillGoBack(): Boolean = adapter is MangaAdapter
+    override fun canStillGoBack(): Boolean = selectedSource != null
 
     override fun handleBack(): Boolean {
-        return if (adapter is MangaAdapter) {
+        return if (selectedSource != null) {
             presenter.deselectSource()
             true
         } else {
@@ -75,87 +76,36 @@ class MigrationController :
         }
     }
 
-    override fun onItemClick(view: View?, position: Int): Boolean {
-        val item = adapter?.getItem(position) ?: return false
-
-        if (item is MangaItem) {
-            PreMigrationController.navigateToMigration(
-                Injekt.get<PreferencesHelper>().skipPreMigration().get(),
-                router,
-                listOf(item.manga.id!!),
-            )
-        } else if (item is SourceItem) {
-            presenter.setSelectedSource(item.source)
-        }
-        return false
+    private fun changeSorting(order: PreferenceValues.MigrationSourceOrder) {
+        sorting = order
+        presenter.preferences.migrationSourceOrder().set(order.value)
+        presenter.refreshMigrations()
     }
 
-    override fun onAllClick(position: Int) {
-        val item = adapter?.getItem(position) as? SourceItem ?: return
-
+    private fun migrateAll(source: Source) {
         launchUI {
-            val manga = Injekt.get<GetManga>().awaitFavorites()
-            val sourceMangas =
-                manga.asSequence().filter { it.source == item.source.id }.map { it.id!! }.toList()
-            withContext(Dispatchers.Main) {
-                PreMigrationController.navigateToMigration(
-                    Injekt.get<PreferencesHelper>().skipPreMigration().get(),
-                    router,
-                    sourceMangas,
-                )
-            }
+            val mangas = Injekt.get<GetManga>().awaitFavorites()
+            startMigration(mangas.filter { it.source == source.id }.map { it.id!! })
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
-        inflater.inflate(R.menu.migration_main, menu)
-        menu.findItem(R.id.action_sources_settings).isVisible = false
-        val id = when (PreferenceValues.MigrationSourceOrder.fromPreference(presenter.preferences)) {
-            PreferenceValues.MigrationSourceOrder.Alphabetically -> R.id.action_sort_alpha
-            PreferenceValues.MigrationSourceOrder.MostEntries -> R.id.action_sort_largest
-            PreferenceValues.MigrationSourceOrder.Obsolete -> R.id.action_sort_obsolete
-        }
-        menu.findItem(id).isChecked = true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        val sorting = when (item.itemId) {
-            R.id.action_sort_alpha -> PreferenceValues.MigrationSourceOrder.Alphabetically
-            R.id.action_sort_largest -> PreferenceValues.MigrationSourceOrder.MostEntries
-            R.id.action_sort_obsolete -> PreferenceValues.MigrationSourceOrder.Obsolete
-            else -> null
-        }
-        if (sorting != null) {
-            presenter.preferences.migrationSourceOrder().set(sorting.value)
-            presenter.refreshMigrations()
-            item.isChecked = true
-        }
-        when (item.itemId) {
-            R.id.action_migration_guide -> {
-                activity?.openInBrowser(BrowseController.HELP_URL)
-            }
-        }
-        return super.onOptionsItemSelected(item)
+    private fun startMigration(mangaIds: List<Long>) {
+        PreMigrationController.navigateToMigration(
+            Injekt.get<PreferencesHelper>().skipPreMigration().get(),
+            router,
+            mangaIds,
+        )
     }
 
     override fun setMigrationManga(title: String, manga: List<MangaItem>?) {
-        this.title = title
-        if (adapter !is MangaAdapter) {
-            adapter = MangaAdapter(this, presenter.uiPreferences.outlineOnCovers().get())
-            binding.migrationRecycler.adapter = adapter
-        }
-        adapter?.updateDataSet(manga, true)
-        activityBinding?.appBar?.doOnNextLayout {
-            binding.migrationRecycler.requestApplyInsets()
-        }
+        val listState = selectedSource?.listState ?: LazyListState()
+        selectedSource = SelectedSource(title, manga.orEmpty(), listState)
     }
 
     override fun setMigrationSources(sources: List<SourceItem>) {
-        title = activity?.getString(MR.strings.source_migration)
-        if (adapter !is SourceAdapter) {
-            adapter = SourceAdapter(this)
-            binding.migrationRecycler.adapter = adapter
-        }
-        adapter?.updateDataSet(sources)
+        this.sources = sources
+        selectedSource = null
     }
+
+    private class SelectedSource(val name: String, val mangas: List<MangaItem>, val listState: LazyListState)
 }

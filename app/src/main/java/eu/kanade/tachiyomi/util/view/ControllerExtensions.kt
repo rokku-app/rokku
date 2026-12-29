@@ -70,7 +70,6 @@ import eu.kanade.tachiyomi.util.system.ignoredSystemInsets
 import eu.kanade.tachiyomi.util.system.rootWindowInsetsCompat
 import eu.kanade.tachiyomi.util.system.toInt
 import eu.kanade.tachiyomi.util.system.toast
-import eu.kanade.tachiyomi.widget.StatefulNestedScrollView
 import uy.kohesive.injekt.injectLazy
 import yokai.i18n.MR
 import yokai.util.lang.getString
@@ -633,12 +632,6 @@ fun Controller.scrollViewWith(
     (recycler as? NestedScrollView)?.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
         onScrolled(scrollY - oldScrollY)
     }
-
-    (recycler as? StatefulNestedScrollView)?.setScrollStoppedListener {
-        if ((this@scrollViewWith as? BaseLegacyController<*>)?.isDragging != true) {
-            onScrollIdle()
-        }
-    }
     return colorToolbar
 }
 
@@ -823,21 +816,23 @@ fun Controller.openInBrowser(url: String?) {
 }
 
 fun Controller.copyToClipboard(content: String, label: String?, useToast: Boolean): Snackbar? {
+    if (activity == null) return null
+    return view?.copyToClipboard(content, label, useToast)
+}
+
+fun View.copyToClipboard(content: String, label: String?, useToast: Boolean): Snackbar? {
     if (content.isBlank()) return null
 
-    val activity = activity ?: return null
-    val view = view ?: return null
-
-    val clipboard = activity.getSystemService(ClipboardManager::class.java)
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(label, content))
 
     label ?: return null
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return null
     return if (useToast) {
-        activity.toast(view.context.getString(MR.strings._copied_to_clipboard, label))
+        context.toast(context.getString(MR.strings._copied_to_clipboard, label))
         null
     } else {
-        view.snack(view.context.getString(MR.strings._copied_to_clipboard, label))
+        snack(context.getString(MR.strings._copied_to_clipboard, label))
     }
 }
 

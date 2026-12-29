@@ -107,7 +107,6 @@ class MangaHeaderHolder(
                 adapter.delegate.openRelatedManga(manga)
             }
         },
-        compact = true,
     )
 
     init {

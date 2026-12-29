@@ -10,6 +10,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -835,4 +836,19 @@ fun pinnedAppBarScrollBehavior(
             canScroll = canScroll,
             initialContentOffset = initialContentOffset,
         )
+    }
+
+/** App bar that stays in place and only changes its color while [scrollableState] has content under it. */
+@Composable
+fun pinnedAppBarScrollBehavior(scrollableState: ScrollableState): JayAppBarScrollBehavior =
+    remember(scrollableState) {
+        object : JayAppBarScrollBehavior {
+            override var scrollOffset = 0f
+            override var scrollOffsetLimit = -1f
+            override var contentOffset: Float
+                get() = if (scrollableState.canScrollBackward) scrollOffsetLimit else 0f
+                set(_) {}
+            override val nestedScrollConnection = object : NestedScrollConnection {}
+            override fun Modifier.appBarScrollBehavior(): Modifier = clipToBounds()
+        }
     }

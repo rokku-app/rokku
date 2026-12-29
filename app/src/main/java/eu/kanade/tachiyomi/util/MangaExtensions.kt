@@ -10,7 +10,10 @@ import co.touchlab.kermit.Logger
 import com.bluelinelabs.conductor.Controller
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
+import eu.kanade.tachiyomi.core.preference.CheckboxState
+import eu.kanade.tachiyomi.core.preference.mapAsCheckboxState
 import eu.kanade.tachiyomi.data.database.models.Category
+import eu.kanade.tachiyomi.data.database.models.MangaCategory
 import eu.kanade.tachiyomi.data.database.models.seriesType
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.EnhancedTrackService
@@ -20,11 +23,10 @@ import eu.kanade.tachiyomi.domain.manga.models.Manga
 import eu.kanade.tachiyomi.source.LocalSource
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.ui.category.addtolibrary.SetCategoriesSheet
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaDetailsController
 import eu.kanade.tachiyomi.ui.migration.MigrationFlags
-import eu.kanade.tachiyomi.ui.migration.manga.process.MigrationProcessAdapter
+import eu.kanade.tachiyomi.ui.migration.manga.process.migrateManga
 import eu.kanade.tachiyomi.util.chapter.fetchAndApplyMangaUpdateOnAdd
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithTrackServiceTwoWay
 import eu.kanade.tachiyomi.util.lang.asButton
@@ -39,10 +41,10 @@ import eu.kanade.tachiyomi.util.view.setPositiveButton
 import eu.kanade.tachiyomi.util.view.setTitle
 import eu.kanade.tachiyomi.util.view.snack
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
-import eu.kanade.tachiyomi.widget.TriStateCheckBox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.runBlocking
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.domain.category.interactor.GetCategories
@@ -54,6 +56,7 @@ import yokai.domain.manga.interactor.UpdateManga
 import yokai.domain.manga.models.MangaUpdate
 import yokai.domain.track.interactor.InsertTrack
 import yokai.i18n.MR
+import yokai.presentation.category.components.SetCategoriesSheet
 import yokai.util.lang.getString
 import java.util.Date
 import java.util.Locale
@@ -118,20 +121,18 @@ suspend fun Manga.moveCategories(
     val getCategories: GetCategories = Injekt.get()
     val categories = getCategories.await()
     val categoriesForManga = this.id?.let { mangaId -> getCategories.awaitByMangaId(mangaId) }.orEmpty()
-    val ids = categoriesForManga.mapNotNull { it.id }.toTypedArray()
+    val ids = categoriesForManga.mapNotNull { it.id }
     withUIContext {
-        SetCategoriesSheet(
+        listOf(this@moveCategories).showSetCategoriesSheet(
             activity,
-            this@moveCategories,
-            categories.toMutableList(),
-            ids,
+            categories.mapAsCheckboxState { it.id in ids },
             addingToLibrary,
         ) {
             onMangaMoved()
             if (addingToLibrary) {
                 autoAddTrack(onMangaMoved)
             }
-        }.show()
+        }
     }
 }
 
@@ -150,21 +151,19 @@ suspend fun List<Manga>.moveCategories(
     val mixedCategories = mangaCategories.flatten().distinct().subtract(commonCategories).toMutableList()
 
     withUIContext {
-        SetCategoriesSheet(
+        showSetCategoriesSheet(
             activity,
-            this@moveCategories,
-            categories.toMutableList(),
             categories.map {
                 when (it) {
-                    in commonCategories -> TriStateCheckBox.State.CHECKED
-                    in mixedCategories -> TriStateCheckBox.State.IGNORE
-                    else -> TriStateCheckBox.State.UNCHECKED
+                    in commonCategories -> CheckboxState.State.Checked(it)
+                    in mixedCategories -> CheckboxState.TriState.Exclude(it)
+                    else -> CheckboxState.State.None(it)
                 }
-            }.toTypedArray(),
-            false,
+            },
+            addingToLibrary = false,
         ) {
             onMangaMoved()
-        }.show()
+        }
     }
 }
 
@@ -383,21 +382,84 @@ private suspend fun Manga.showSetCategoriesSheet(
     getCategories: GetCategories = Injekt.get(),
 ) {
     val categoriesForManga = getCategories.awaitByMangaId(this.id!!)
-    val ids = categoriesForManga.mapNotNull { it.id }.toTypedArray()
+    val ids = categoriesForManga.mapNotNull { it.id }
 
     withUIContext {
-        SetCategoriesSheet(
+        listOf(this@showSetCategoriesSheet).showSetCategoriesSheet(
             activity,
-            this@showSetCategoriesSheet,
-            categories.toMutableList(),
-            ids,
-            true,
+            categories.mapAsCheckboxState { it.id in ids },
+            addingToLibrary = true,
         ) {
             (activity as? MainActivity)?.showNotificationPermissionPrompt()
             onMangaAdded(null)
             autoAddTrack(onMangaMoved)
-        }.show()
+        }
     }
+}
+
+private fun List<Manga>.showSetCategoriesSheet(
+    activity: Activity,
+    initialSelection: List<CheckboxState<Category>>,
+    addingToLibrary: Boolean,
+    onMangaAdded: () -> Unit,
+) {
+    val getCategories: GetCategories = Injekt.get()
+    val title = if (size == 1) {
+        first().seriesType(activity)
+    } else {
+        activity.getString(MR.strings.selection).lowercase(Locale.ROOT)
+    }
+    (activity as? MainActivity)?.showComposeDialog { dismiss ->
+        SetCategoriesSheet(
+            title = title,
+            initialSelection = initialSelection,
+            addingToLibrary = addingToLibrary,
+            onDismissRequest = dismiss,
+            // FIXME: Don't do blocking
+            onCategoryCreated = { runBlocking { getCategories.await() } },
+            onConfirm = { include, exclude ->
+                setCategories(include, exclude)
+                onMangaAdded()
+            },
+        )
+    }
+}
+
+private fun List<Manga>.setCategories(addCategories: List<Category>, removeCategories: List<Category>) {
+    val getCategories: GetCategories = Injekt.get()
+    val setMangaCategories: SetMangaCategories = Injekt.get()
+    val updateManga: UpdateManga = Injekt.get()
+
+    if (size == 1 && !first().favorite) {
+        val manga = first()
+        manga.favorite = !manga.favorite
+        manga.date_added = Date().time
+
+        // FIXME: Don't do blocking
+        runBlocking {
+            updateManga.await(
+                MangaUpdate(
+                    id = manga.id!!,
+                    favorite = manga.favorite,
+                    dateAdded = manga.date_added,
+                ),
+            )
+        }
+    }
+
+    val mangaCategories = map { manga ->
+        // FIXME: Don't do blocking
+        runBlocking { getCategories.awaitByMangaId(manga.id!!) }
+            .subtract(removeCategories.toSet())
+            .plus(addCategories)
+            .distinct()
+            .map { MangaCategory.create(manga, it) }
+    }.flatten()
+    if (addCategories.isNotEmpty() || size == 1) {
+        Category.lastCategoriesAddedTo =
+            addCategories.mapNotNull { it.id }.toSet().ifEmpty { setOf(0) }
+    }
+    runBlocking { setMangaCategories.awaitAll(mapNotNull { it.id }, mangaCategories) }
 }
 
 private suspend fun showAddDuplicateDialog(
@@ -420,7 +482,7 @@ private suspend fun showAddDuplicateDialog(
         val flags = MigrationFlags.getFlagsFromPositions(enabled, libraryManga)
         val enhancedServices by lazy { Injekt.get<TrackManager>().services.filterIsInstance<EnhancedTrackService>() }
         scope.launchUI {
-            MigrationProcessAdapter.migrateMangaInternal(
+            migrateManga(
                 flags,
                 enhancedServices,
                 Injekt.get(),

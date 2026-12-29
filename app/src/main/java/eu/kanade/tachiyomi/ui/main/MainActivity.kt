@@ -175,7 +175,8 @@ import android.R as AR
 open class MainActivity : BaseActivity<MainActivityBinding>() {
 
     protected lateinit var router: Router
-    private var recreatingForSettingsChange = false
+    var recreatingForSettingsChange = false
+        private set
 
     protected val searchDrawable by lazy { contextCompatDrawable(R.drawable.ic_search_24dp) }
     protected val backDrawable by lazy { contextCompatDrawable(R.drawable.ic_arrow_back_24dp) }
@@ -367,8 +368,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
                         ) &&
                     actionMode == null &&
                     !(
-                        binding.searchToolbar.hasExpandedActionView() && binding.cardFrame.isVisible &&
-                            controller !is SearchControllerInterface
+                        binding.searchToolbar.hasExpandedActionView() && binding.cardFrame.isVisible
                         )
                 ) {
                     controllerHandlesBackPress = true
@@ -1103,7 +1103,7 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
     fun showComposeDialog(content: @Composable (dismiss: () -> Unit) -> Unit) {
         attachDialogHost()
         lifecycleScope.launch {
-            dialogHostState.dialog<Unit> { cont -> content { cont.resume(Unit) } }
+            dialogHostState.dialog<Unit> { cont -> content { if (cont.isActive) cont.resume(Unit) } }
         }
     }
 
@@ -1833,8 +1833,6 @@ interface TabbedInterface
 interface HingeSupportedController {
     fun updateForHinge()
 }
-
-interface SearchControllerInterface : FloatingSearchInterface, SmallToolbarInterface
 
 interface FloatingSearchInterface {
     fun searchTitle(title: String?): String? {

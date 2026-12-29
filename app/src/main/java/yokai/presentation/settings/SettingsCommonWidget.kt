@@ -10,13 +10,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.compose.LocalBackPress
 import eu.kanade.tachiyomi.util.compose.LocalDialogHostState
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
@@ -25,6 +28,7 @@ import uy.kohesive.injekt.injectLazy
 import yokai.presentation.AppBarType
 import yokai.presentation.YokaiScaffold
 import yokai.presentation.component.Gap
+import yokai.presentation.component.preference.LocalLegacyPreferenceStyle
 import yokai.presentation.component.preference.Preference
 import yokai.presentation.component.preference.PreferenceItem
 import yokai.presentation.component.preference.widget.PreferenceGroupHeader
@@ -42,6 +46,7 @@ fun SettingsScaffold(
     snackbarHost: @Composable () -> Unit = {},
     textFieldState: TextFieldState? = null,
     searchResult: @Composable (ColumnScope.() -> Unit)? = null,
+    titleContent: @Composable (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val onBackPress = LocalBackPress.currentOrThrow
@@ -56,6 +61,7 @@ fun SettingsScaffold(
         snackbarHost = snackbarHost,
         textFieldState = textFieldState,
         searchResult = searchResult,
+        titleContent = titleContent,
     ) { innerPadding ->
         content(innerPadding)
 
@@ -74,7 +80,7 @@ fun SettingsScaffold(
 ) {
     val preferences: PreferencesHelper by injectLazy()
     val useLargeAppBar by preferences.useLargeToolbar().collectAsState()
-    val listState = rememberLazyListState()
+    val listState = rememberRecreationProofListState(title)
 
     SettingsScaffold(
         title = title,
@@ -92,6 +98,28 @@ fun SettingsScaffold(
     }
 }
 
+private var positionBeforeRecreation: Triple<String, Int, Int>? = null
+
+// The activity recreates itself to apply some settings, and the view is gone before its state gets saved
+@Composable
+private fun rememberRecreationProofListState(key: String): LazyListState {
+    val position = positionBeforeRecreation?.takeIf { it.first == key }
+    val listState = rememberLazyListState(position?.second ?: 0, position?.third ?: 0)
+    val activity = LocalContext.current as? MainActivity
+
+    DisposableEffect(key) {
+        positionBeforeRecreation = null
+        onDispose {
+            if (activity?.recreatingForSettingsChange == true) {
+                positionBeforeRecreation =
+                    Triple(key, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+            }
+        }
+    }
+
+    return listState
+}
+
 @Composable
 fun PreferenceScreen(
     items: List<Preference>,
@@ -100,17 +128,21 @@ fun PreferenceScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val highlightKey = ComposableSettings.highlightKey
+    val highlightGroup = ComposableSettings.highlightGroup
     if (highlightKey != null) {
         LaunchedEffect(Unit) {
-            val i = items.findHighlightedIndex(highlightKey)
+            val i = items.findHighlightedIndex(highlightKey, highlightGroup)
             if (i >= 0) {
                 delay(0.5.seconds)
                 listState.animateScrollToItem(i)
             }
             ComposableSettings.highlightKey = null
+            ComposableSettings.highlightGroup = null
         }
     }
 
+    val legacyStyle = LocalLegacyPreferenceStyle.current
+    val firstVisibleIndex = items.indexOfFirst { it.enabled }
     LazyColumn(
         modifier = modifier.drawVerticalScrollbar(listState),
         contentPadding = contentPadding,
@@ -123,14 +155,20 @@ fun PreferenceScreen(
 
                     item {
                         Column {
-                            PreferenceGroupHeader(title = preference.title)
+                            PreferenceGroupHeader(
+                                title = preference.title,
+                                showLegacyDivider = i > firstVisibleIndex,
+                            )
                         }
                     }
                     items(preference.preferenceItems) { item ->
-                        PreferenceItem(item = item, highlightKey = highlightKey)
+                        PreferenceItem(
+                            item = item,
+                            highlightKey = highlightKey.takeIf { preference.isHighlighted(highlightGroup) },
+                        )
                     }
                     item {
-                        if (i < items.lastIndex) {
+                        if (i < items.lastIndex && !legacyStyle) {
                             Gap(padding = 12.dp)
                         }
                     }
@@ -144,12 +182,12 @@ fun PreferenceScreen(
     }
 }
 
-private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
+private fun List<Preference>.findHighlightedIndex(highlightKey: String, highlightGroup: String?): Int {
     return flatMap {
         if (it is Preference.PreferenceGroup) {
             buildList<String?> {
                 add(null) // Header
-                addAll(it.preferenceItems.map { groupItem -> groupItem.title })
+                addAll(it.preferenceItems.map { item -> item.title.takeIf { _ -> it.isHighlighted(highlightGroup) } })
                 add(null) // Spacer
             }
         } else {
@@ -157,3 +195,6 @@ private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
         }
     }.indexOfFirst { it == highlightKey }
 }
+
+private fun Preference.PreferenceGroup.isHighlighted(highlightGroup: String?): Boolean =
+    highlightGroup == null || title == highlightGroup

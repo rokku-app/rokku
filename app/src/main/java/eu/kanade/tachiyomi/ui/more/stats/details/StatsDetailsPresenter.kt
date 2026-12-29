@@ -3,9 +3,9 @@ package eu.kanade.tachiyomi.ui.more.stats.details
 import android.graphics.drawable.Drawable
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Immutable
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.data.database.models.Category
-import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.LibraryManga
 import eu.kanade.tachiyomi.data.database.models.MangaChapterHistory
 import eu.kanade.tachiyomi.data.database.models.Track
@@ -27,7 +27,11 @@ import eu.kanade.tachiyomi.util.mapStatus
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.roundToTwoDecimal
-import eu.kanade.tachiyomi.util.system.withUIContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import uy.kohesive.injekt.Injekt
@@ -58,8 +62,7 @@ class StatsDetailsPresenter(
     private val getTrack: GetTrack by injectLazy()
     private val getHistory: GetHistory by injectLazy()
 
-    private val context
-        get() = view?.view?.context ?: prefs.context
+    private val context = prefs.context
     var libraryMangas = runBlocking { getLibrary() }
         set(value) {
             field = value
@@ -70,13 +73,17 @@ class StatsDetailsPresenter(
     val extensionManager by injectLazy<ExtensionManager>()
     val enabledLanguages = prefs.enabledLanguages().get()
 
-    var selectedStat: Stats? = null
-    var selectedSeriesType = mutableSetOf<String>()
-    var selectedSource = mutableSetOf<Source>()
-    var selectedStatus = mutableSetOf<String>()
-    var selectedLanguage = mutableSetOf<String>()
-    var selectedCategory = mutableSetOf<Category>()
-    var selectedStatsSort: StatsSort? = null
+    private val _state = MutableStateFlow(State())
+    val state = _state.asStateFlow()
+
+    private var loadJob: Job? = null
+
+    private val selectedStat get() = state.value.stat
+    private val selectedSeriesType get() = state.value.filters.seriesTypes
+    private val selectedSource get() = state.value.filters.sources
+    private val selectedStatus get() = state.value.filters.statuses
+    private val selectedLanguage get() = state.value.filters.languages
+    private val selectedCategory get() = state.value.filters.categories
 
     var startDate: Calendar = Calendar.getInstance().apply {
         set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
@@ -90,10 +97,6 @@ class StatsDetailsPresenter(
         add(Calendar.WEEK_OF_YEAR, 1)
     }
     private var daysRange = getDaysRange()
-    var history = getMangaHistoryGroupedByDay()
-    var historyByDayAndManga = emptyMap<Calendar, Map<Manga, List<History>>>()
-
-    var currentStats: ArrayList<StatsData>? = null
     val seriesTypeStats by lazy {
         arrayOf(
             context.getString(MR.strings.manga),
@@ -126,41 +129,86 @@ class StatsDetailsPresenter(
     }
     private val pieColorList = StatsHelper.PIE_CHART_COLOR_LIST
 
-    /**
-     * Get the data of the selected stat
-     */
-    fun getStatisticData(keepAdapter: Boolean = false) {
-        if (selectedStat == null || selectedStatsSort == null) {
-            return
-        }
+    override fun onCreate() {
+        super.onCreate()
+        load()
+    }
 
-        presenterScope.launchIO {
-            when (selectedStat) {
-                Stats.SERIES_TYPE -> setupSeriesType()
-                Stats.STATUS -> setupStatus()
-                Stats.SCORE -> setupScores()
-                Stats.LANGUAGE -> setupLanguages()
-                Stats.LENGTH -> setupLength()
-                Stats.TRACKER -> setupTrackers()
-                Stats.SOURCE -> setupSources()
-                Stats.CATEGORY -> setupCategories()
-                Stats.TAG -> setupTags()
-                Stats.START_YEAR -> setupStartYear()
-                Stats.READ_DURATION -> setupReadDuration()
-                else -> {}
-            }
-            withUIContext { view?.updateStats(keepAdapter = keepAdapter) }
+    fun selectStat(stat: Stats) {
+        _state.update { it.copy(stat = stat, selectedDay = null, result = null) }
+        load()
+    }
+
+    fun setFilters(filters: Filters) {
+        _state.update { it.copy(filters = filters) }
+        load()
+    }
+
+    fun sortBy(sort: StatsSort) {
+        _state.update { state ->
+            state.copy(sort = sort, result = state.result?.let { it.copy(stats = it.stats.sortedBy(sort)) })
         }
     }
 
-    private suspend fun setupSeriesType() {
-        currentStats = ArrayList()
+    fun selectDay(index: Int?) = _state.update { it.copy(selectedDay = index) }
+
+    /** Goes to the next or previous day when there is one selected, or to the next or previous period. */
+    fun moveReadDuration(step: Int) {
+        val day = state.value.selectedDay
+        val days = state.value.result?.days?.indices ?: return
+        if (day != null && day + step in days) {
+            selectDay(day + step)
+            return
+        }
+        startDate = startDate.plusDays(step * daysRange.toInt())
+        endDate = endDate.plusDays(step * daysRange.toInt())
+        _state.update { it.copy(selectedDay = day?.let { if (step > 0) days.first else days.last }) }
+        load()
+    }
+
+    /**
+     * Get the data of the selected stat
+     */
+    private fun load() {
+        loadJob?.cancel()
+        _state.update { it.copy(isLoading = true) }
+        loadJob = presenterScope.launchIO {
+            val result = when (selectedStat) {
+                Stats.SERIES_TYPE -> Result(setupSeriesType())
+                Stats.STATUS -> Result(setupStatus())
+                Stats.SCORE -> Result(setupScores())
+                Stats.LANGUAGE -> Result(setupLanguages())
+                Stats.LENGTH -> Result(setupLength())
+                Stats.TRACKER -> Result(setupTrackers())
+                Stats.SOURCE -> Result(setupSources())
+                Stats.CATEGORY -> Result(setupCategories())
+                Stats.TAG -> Result(setupTags())
+                Stats.START_YEAR -> Result(setupStartYear())
+                Stats.READ_DURATION -> setupReadDuration()
+            }
+            ensureActive()
+            _state.update {
+                it.copy(
+                    isLoading = false,
+                    selectedDay = it.selectedDay.takeIf { result.stats.isNotEmpty() },
+                    result = if (it.stat in STATS_WITHOUT_SORT) {
+                        result
+                    } else {
+                        result.copy(stats = result.stats.sortedBy(it.sort))
+                    },
+                )
+            }
+        }
+    }
+
+    private suspend fun setupSeriesType(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip().groupBy { it.manga.seriesType() }
 
         libraryFormat.forEach { (seriesType, mangaList) ->
-            currentStats?.add(
+            stats.add(
                 StatsData(
-                    color = pieColorList[currentStats?.size!!],
+                    color = pieColorList[stats.size],
                     count = mangaList.count(),
                     meanScore = mangaList.getMeanScoreRounded(),
                     chaptersRead = mangaList.sumOf { it.read },
@@ -170,15 +218,15 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
+        return stats
     }
 
-    private suspend fun setupStatus() {
-        currentStats = ArrayList()
+    private suspend fun setupStatus(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip().groupBy { it.manga.status }
 
         libraryFormat.forEach { (status, mangaList) ->
-            currentStats?.add(
+            stats.add(
                 StatsData(
                     color = StatsHelper.STATUS_COLOR_MAP[status],
                     count = mangaList.count(),
@@ -190,17 +238,17 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
+        return stats
     }
 
-    private suspend fun setupScores() {
-        currentStats = ArrayList()
+    private suspend fun setupScores(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip().groupBy { it.getMeanScoreToInt() }
         val scoreMap = StatsHelper.SCORE_COLOR_MAP.plus(null to pieColorList[1])
 
         scoreMap.forEach { (score, color) ->
             val mangaList = libraryFormat[score]
-            currentStats?.add(
+            stats.add(
                 StatsData(
                     color = color,
                     count = mangaList?.count() ?: 0,
@@ -213,16 +261,17 @@ class StatsDetailsPresenter(
                 ),
             )
         }
+        return stats
     }
 
-    private suspend fun setupLanguages() {
-        currentStats = ArrayList()
+    private suspend fun setupLanguages(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip().groupBy { it.getLanguage() }
 
         libraryFormat.forEach { (language, mangaList) ->
-            currentStats?.add(
+            stats.add(
                 StatsData(
-                    color = pieColorList[currentStats?.size!! % 12],
+                    color = pieColorList[stats.size % 12],
                     count = mangaList.count(),
                     meanScore = mangaList.getMeanScoreRounded(),
                     chaptersRead = mangaList.sumOf { it.read },
@@ -232,19 +281,19 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
+        return stats
     }
 
-    private suspend fun setupLength() {
-        currentStats = ArrayList()
+    private suspend fun setupLength(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         var mangaFiltered = mangasDistinct.filterByChip()
         StatsHelper.STATS_LENGTH.forEach { range ->
             val (min, max) = range.first to range.last.takeIf { it != Int.MAX_VALUE }
             val (match, unmatch) = mangaFiltered.partition { it.totalChapters in range }
             mangaFiltered = unmatch
-            currentStats?.add(
+            stats.add(
                 StatsData(
-                    color = StatsHelper.SCORE_COLOR_LIST[currentStats?.size!!],
+                    color = StatsHelper.SCORE_COLOR_LIST[stats.size],
                     count = match.count(),
                     meanScore = match.getMeanScoreRounded(),
                     chaptersRead = match.sumOf { it.read },
@@ -260,10 +309,11 @@ class StatsDetailsPresenter(
                 ),
             )
         }
+        return stats
     }
 
-    private suspend fun setupTrackers() {
-        currentStats = ArrayList()
+    private suspend fun setupTrackers(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip()
             .map { it to getTracks(it.manga).ifEmpty { listOf(null) } }
             .flatMap { it.second.map { track -> it.first to track } }
@@ -274,7 +324,7 @@ class StatsDetailsPresenter(
         serviceWithTrackedManga.forEach { (serviceId, mangaAndTrack) ->
             val service = loggedServices.find { it.id == serviceId }
             val label = context.getString(service?.nameRes() ?: MR.strings.not_tracked)
-            currentStats?.add(
+            stats.add(
                 StatsData(
                     color = service?.getTrackerColor() ?: pieColorList.first(),
                     count = mangaAndTrack.count(),
@@ -289,16 +339,16 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
+        return stats
     }
 
-    private suspend fun setupSources() {
-        currentStats = ArrayList()
+    private suspend fun setupSources(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip().groupBy { it.manga.source }
 
         libraryFormat.forEach { (sourceId, mangaList) ->
             val source = sourceManager.getOrStub(sourceId)
-            currentStats?.add(
+            stats.add(
                 StatsData(
                     color = pieColorList[1],
                     count = mangaList.count(),
@@ -312,19 +362,19 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
+        return stats
     }
 
-    private suspend fun setupCategories() {
-        currentStats = ArrayList()
+    private suspend fun setupCategories(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = libraryMangas.filterByChip().groupBy { it.category }
         val categories = getCategories()
 
         libraryFormat.forEach { (category, mangaList) ->
             val label = categories.find { it.id == category }?.name ?: context.getString(MR.strings.default_value)
-            currentStats?.add(
+            stats.add(
                 StatsData(
-                    color = pieColorList[currentStats?.size!! % pieColorList.size],
+                    color = pieColorList[stats.size % pieColorList.size],
                     count = mangaList.count(),
                     meanScore = mangaList.getMeanScoreRounded(),
                     chaptersRead = mangaList.sumOf { it.read },
@@ -335,11 +385,11 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
+        return stats
     }
 
-    private suspend fun setupTags() {
-        currentStats = ArrayList()
+    private suspend fun setupTags(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val mangaFiltered = mangasDistinct.filterByChip()
         val tags = mangaFiltered.flatMap { it.manga.getTags() }.distinctBy { it.uppercase() }
         val libraryFormat = tags.map { tag ->
@@ -349,7 +399,7 @@ class StatsDetailsPresenter(
         }
 
         libraryFormat.forEach { (tag, mangaList) ->
-            currentStats?.add(
+            stats.add(
                 StatsData(
                     color = pieColorList[1],
                     count = mangaList.count(),
@@ -361,16 +411,15 @@ class StatsDetailsPresenter(
                 ),
             )
         }
-        sortCurrentStats()
-        currentStats = currentStats?.take(100)?.let { ArrayList(it) }
+        return stats.sortedBy(state.value.sort).take(100)
     }
 
-    private suspend fun setupStartYear() {
-        currentStats = ArrayList()
+    private suspend fun setupStartYear(): List<StatsData> {
+        val stats = ArrayList<StatsData>()
         val libraryFormat = mangasDistinct.filterByChip().groupBy { it.getStartYear() }
 
         libraryFormat.forEach { (year, mangaList) ->
-            currentStats?.add(
+            stats.add(
                 StatsData(
                     color = if (year == null) pieColorList[0] else pieColorList[1],
                     count = mangaList.count(),
@@ -383,40 +432,39 @@ class StatsDetailsPresenter(
                 ),
             )
         }
+        return stats
     }
 
-    private suspend fun setupReadDuration(day: Calendar? = null) {
-        currentStats = ArrayList()
-
-        historyByDayAndManga = history.mapValues { h ->
-            h.value.groupBy { it.manga }.mapValues { m -> m.value.map { it.history } }
+    private suspend fun setupReadDuration(): Result {
+        val historyByDay = getMangaHistoryGroupedByDay()
+        val showLabels = historyByDay.size <= 14
+        val days = historyByDay.map { (day, history) ->
+            Day(
+                date = convertCalendarToLongString(day),
+                label = if (showLabels) getCalendarShortDay(day) else "",
+                stats = history.toReadDurationStats(),
+            )
         }
-        val libraryFormat = if (day == null) {
-            historyByDayAndManga.values.flatMap { it.entries }.groupBy { it.key }
-                .mapValues { it.value.flatMap { h -> h.value } }
-        } else {
-            historyByDayAndManga[day]
-        }
+        return Result(
+            stats = historyByDay.values.flatten().toReadDurationStats(),
+            days = days,
+            period = getPeriodString(),
+        )
+    }
 
-        libraryFormat?.forEach { (manga, history) ->
-            currentStats?.add(
+    private fun List<MangaChapterHistory>.toReadDurationStats(): List<StatsData> {
+        return groupBy { it.manga }
+            .map { (manga, history) ->
                 StatsData(
                     color = pieColorList[1],
                     count = 1,
                     label = manga.title,
                     subLabel = sources.find { it.id == manga.source }?.toString(),
-                    readDuration = history.sumOf { it.time_read },
+                    readDuration = history.sumOf { it.history.time_read },
                     id = manga.id,
-                ),
-            )
-        }
-        currentStats?.sortByDescending { it.readDuration }
-    }
-
-    fun doSetupReadDuration(day: Calendar? = null) {
-        presenterScope.launchIO {
-            setupReadDuration(day)
-        }
+                )
+            }
+            .sortedByDescending { it.readDuration }
     }
 
     /**
@@ -482,26 +530,21 @@ class StatsDetailsPresenter(
         }
     }
 
-    fun sortCurrentStats() {
-        when (selectedStatsSort) {
-            StatsSort.COUNT_DESC -> currentStats?.sortWith(
+    private fun List<StatsData>.sortedBy(sort: StatsSort): List<StatsData> = sortedWith(
+        when (sort) {
+            StatsSort.COUNT_DESC ->
                 compareByDescending<StatsData> { it.count }.thenByDescending { it.chaptersRead }
-                    .thenByDescending { it.meanScore },
-            )
+                    .thenByDescending { it.meanScore }
 
-            StatsSort.MEAN_SCORE_DESC -> currentStats?.sortWith(
+            StatsSort.MEAN_SCORE_DESC ->
                 compareByDescending<StatsData> { it.meanScore }.thenByDescending { it.count }
-                    .thenByDescending { it.chaptersRead },
-            )
+                    .thenByDescending { it.chaptersRead }
 
-            StatsSort.PROGRESS_DESC -> currentStats?.sortWith(
+            StatsSort.PROGRESS_DESC ->
                 compareByDescending<StatsData> { it.chaptersRead }.thenByDescending { it.count }
-                    .thenByDescending { it.meanScore },
-            )
-
-            else -> {}
-        }
-    }
+                    .thenByDescending { it.meanScore }
+        },
+    )
 
     private fun Manga.getTags(): List<String> {
         return genres
@@ -566,25 +609,20 @@ class StatsDetailsPresenter(
         return null
     }
 
-    fun getStatsArray(): Array<String> {
-        return Stats.entries.map { context.getString(it.resourceId) }.toTypedArray()
-    }
-
     private fun getEnabledSources(): List<Source> {
         return mangasDistinct.mapNotNull { sourceManager.get(it.manga.source) }
             .distinct().sortedBy { it.name }
     }
 
-    fun getSortDataArray(): Array<String> {
-        return StatsSort.entries.sorted().map { context.getString(it.resourceId) }.toTypedArray()
-    }
-
-    suspend fun getTracks(manga: Manga): MutableList<Track> {
+    private suspend fun getTracks(manga: Manga): MutableList<Track> {
         return getTrack.awaitAllByMangaId(manga.id).toMutableList()
     }
 
     fun updateLibrary() {
-        presenterScope.launch { libraryMangas = getLibrary() }
+        presenterScope.launch {
+            libraryMangas = getLibrary()
+            load()
+        }
     }
 
     private suspend fun getLibrary(): MutableList<LibraryManga> {
@@ -602,11 +640,9 @@ class StatsDetailsPresenter(
     /**
      * Get the manga and history grouped by day during the selected period
      */
-    fun getMangaHistoryGroupedByDay(): Map<Calendar, List<MangaChapterHistory>> {
-        val history = runBlocking {
-            handler.awaitList {
-                historyQueries.getPerPeriod(startDate.timeInMillis, endDate.timeInMillis, MangaChapterHistory::mapper)
-            }
+    private suspend fun getMangaHistoryGroupedByDay(): Map<Calendar, List<MangaChapterHistory>> {
+        val history = handler.awaitList {
+            historyQueries.getPerPeriod(startDate.timeInMillis, endDate.timeInMillis, MangaChapterHistory::mapper)
         }
         val calendar = Calendar.getInstance().apply {
             timeInMillis = startDate.timeInMillis
@@ -621,22 +657,13 @@ class StatsDetailsPresenter(
         }
     }
 
-    fun getCalendarShortDay(calendar: Calendar): String {
-        return if (history.size > 14) {
-            ""
-        } else {
-            calendar.getDisplayName(
-                Calendar.DAY_OF_WEEK,
-                Calendar.SHORT,
-                Locale.getDefault(),
-            )
-        } ?: context.getString(MR.strings.unknown)
+    private fun getCalendarShortDay(calendar: Calendar): String {
+        return calendar.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Locale.getDefault())
+            ?: context.getString(MR.strings.unknown)
     }
 
-    fun changeReadDurationPeriod(toAdd: Int) {
-        startDate.add(Calendar.DAY_OF_YEAR, toAdd * daysRange.toInt())
-        endDate.add(Calendar.DAY_OF_YEAR, toAdd * daysRange.toInt())
-    }
+    private fun Calendar.plusDays(days: Int): Calendar =
+        (clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, days) }
 
     private fun getDaysRange(): Long {
         return TimeUnit.MILLISECONDS.toDays(endDate.timeInMillis - startDate.timeInMillis) + 1
@@ -663,13 +690,11 @@ class StatsDetailsPresenter(
             timeInMillis -= 1
         }
         daysRange = getDaysRange()
+        selectDay(null)
+        load()
     }
 
-    fun updateMangaHistory() {
-        history = getMangaHistoryGroupedByDay()
-    }
-
-    fun convertCalendarToLongString(calendar: Calendar): String {
+    private fun convertCalendarToLongString(calendar: Calendar): String {
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         val showYear = calendar.get(Calendar.YEAR) != currentYear
         val flagYear = if (showYear) DateUtils.FORMAT_ABBREV_MONTH else 0
@@ -677,13 +702,13 @@ class StatsDetailsPresenter(
         return DateUtils.formatDateTime(context, calendar.timeInMillis, flags)
     }
 
-    fun convertCalendarToString(calendar: Calendar, showYear: Boolean): String {
+    private fun convertCalendarToString(calendar: Calendar, showYear: Boolean): String {
         val flagYear = if (showYear) DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_YEAR else 0
         val flags = DateUtils.FORMAT_SHOW_DATE or flagYear
         return DateUtils.formatDateTime(context, calendar.timeInMillis, flags)
     }
 
-    fun getPeriodString(): String {
+    private fun getPeriodString(): String {
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         val showYear = listOf(startDate, endDate).any { it.get(Calendar.YEAR) != currentYear }
         val startDateString = convertCalendarToString(startDate, showYear)
@@ -711,19 +736,59 @@ class StatsDetailsPresenter(
         MEAN_SCORE_DESC(MR.strings.mean_tracking_score),
     }
 
+    @Immutable
+    data class State(
+        val stat: Stats = Stats.SERIES_TYPE,
+        val sort: StatsSort = StatsSort.COUNT_DESC,
+        val filters: Filters = Filters(),
+        val selectedDay: Int? = null,
+        val result: Result? = null,
+        val isLoading: Boolean = true,
+    ) {
+        val day: Day? get() = selectedDay?.let { result?.days?.getOrNull(it) }
+    }
+
+    @Immutable
+    data class Filters(
+        val seriesTypes: Set<String> = emptySet(),
+        val sources: Set<Source> = emptySet(),
+        val statuses: Set<String> = emptySet(),
+        val languages: Set<String> = emptySet(),
+        val categories: Set<Category> = emptySet(),
+    ) {
+        val isActive: Boolean
+            get() = listOf(seriesTypes, sources, statuses, languages, categories).any { it.isNotEmpty() }
+    }
+
+    /** [days] and [period] are only filled in for [Stats.READ_DURATION]. */
+    @Immutable
+    data class Result(
+        val stats: List<StatsData>,
+        val days: List<Day> = emptyList(),
+        val period: String = "",
+    )
+
+    @Immutable
+    data class Day(val date: String, val label: String, val stats: List<StatsData>)
+
+    @Immutable
     class StatsData(
-        var color: Int? = null,
+        val color: Int? = null,
         val count: Int = 0,
         val meanScore: Double? = null,
         val chaptersRead: Int = 0,
         val totalChapters: Int = 0,
-        var label: String? = null,
+        val label: String? = null,
         @DrawableRes
-        var iconRes: Int? = null,
-        var iconBGColor: Int? = null,
-        var icon: Drawable? = null,
-        var subLabel: String? = null,
-        var readDuration: Long = 0,
-        var id: Long? = null,
+        val iconRes: Int? = null,
+        val iconBGColor: Int? = null,
+        val icon: Drawable? = null,
+        val subLabel: String? = null,
+        val readDuration: Long = 0,
+        val id: Long? = null,
     )
+
+    companion object {
+        val STATS_WITHOUT_SORT = setOf(Stats.SCORE, Stats.LENGTH, Stats.START_YEAR, Stats.READ_DURATION)
+    }
 }
