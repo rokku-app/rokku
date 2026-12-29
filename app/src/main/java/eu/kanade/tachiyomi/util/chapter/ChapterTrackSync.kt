@@ -4,10 +4,12 @@ import co.touchlab.kermit.Logger
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.data.track.DelayedTracking
 import eu.kanade.tachiyomi.data.track.DelayedTrackingUpdateJob
 import eu.kanade.tachiyomi.data.track.EnhancedTrackService
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.TrackService
+import eu.kanade.tachiyomi.data.track.withDelayedTracking
 import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.w
@@ -131,7 +133,7 @@ suspend fun updateTrackChapterRead(
 
 // Reaching the last page again before the tracker answered would otherwise send the same update
 // once per visit: the saved progress, which skips repeats, is only written after the request.
-private val trackUpdateMutex = Mutex()
+internal val trackUpdateMutex = Mutex()
 
 /**
  * Fills in the reading dates the trackers already accept but nothing was setting. Existing values
@@ -155,10 +157,8 @@ private fun delayTrackingUpdate(
     newChapterRead: Float,
     track: Track,
 ) {
-    val trackings = preferences.trackingsToAddOnline().get().toMutableSet()
-    val currentTracking = trackings.find { it.startsWith("$mangaId:${track.sync_id}:") }
-    trackings.remove(currentTracking)
-    trackings.add("$mangaId:${track.sync_id}:$newChapterRead")
-    preferences.trackingsToAddOnline().set(trackings)
+    mangaId ?: return
+    val queue = preferences.trackingsToAddOnline()
+    queue.set(queue.get().withDelayedTracking(DelayedTracking(mangaId, track.sync_id, newChapterRead)))
     DelayedTrackingUpdateJob.setupTask(preferences.context)
 }
