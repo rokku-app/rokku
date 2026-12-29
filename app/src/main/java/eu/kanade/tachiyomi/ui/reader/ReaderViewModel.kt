@@ -397,11 +397,11 @@ class ReaderViewModel(
     private fun loadNewChapter(chapter: ReaderChapter) {
         val loader = loader ?: return
 
+        flushReadTimer()
+        restartReadTimer()
+
         viewModelScope.launchIO {
             Logger.d { "Loading ${chapter.chapter.url}" }
-
-            flushReadTimer()
-            restartReadTimer()
 
             try {
                 loadChapter(loader, chapter)
@@ -716,26 +716,26 @@ class ReaderViewModel(
     }
 
     fun flushReadTimer() {
-        getCurrentChapter()?.let {
-            viewModelScope.launchNonCancellableIO {
-                saveChapterHistory(it)
-            }
+        val readerChapter = getCurrentChapter() ?: return
+        // Taken before launching, since the timer may be restarted before the coroutine runs
+        val endTime = Date().time
+        val sessionReadDuration = chapterReadStartTime?.let { endTime - it } ?: 0
+        chapterReadStartTime = null
+        viewModelScope.launchNonCancellableIO {
+            saveChapterHistory(readerChapter, endTime, sessionReadDuration)
         }
     }
 
     /**
      * Saves this [readerChapter] last read history.
      */
-    private suspend fun saveChapterHistory(readerChapter: ReaderChapter) {
+    private suspend fun saveChapterHistory(readerChapter: ReaderChapter, endTime: Long, sessionReadDuration: Long) {
         if (isIncognitoModeForSource(manga?.source, preferences)) return
 
-        val endTime = Date().time
-        val sessionReadDuration = chapterReadStartTime?.let { endTime - it } ?: 0
         val history = History.create(readerChapter.chapter).apply {
             last_read = endTime
             time_read = sessionReadDuration
         }
-        chapterReadStartTime = null
         upsertHistory.await(history)
     }
 
