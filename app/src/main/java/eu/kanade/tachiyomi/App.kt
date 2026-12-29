@@ -36,7 +36,6 @@ import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.util.DebugLogger
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.appwidget.TachiyomiWidgetManager
 import eu.kanade.tachiyomi.core.preference.Preference
@@ -69,6 +68,7 @@ import eu.kanade.tachiyomi.util.system.setToDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import mihon.telemetry.TelemetryConfig
 import okio.Path.Companion.toOkioPath
 import org.conscrypt.Conscrypt
 import org.koin.core.context.startKoin
@@ -118,6 +118,8 @@ open class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.F
             modules(preferenceModule(this@App), appModule(this@App), domainModule())
         }
 
+        TelemetryConfig.init(this, basePreferences.crashReport().get())
+
         // The crash screen runs in its own process and must stay up even when the database is what crashed the app
         if (isErrorHandlerProcess()) {
             AppCompatDelegate.setDefaultNightMode(preferences.nightMode().get())
@@ -139,13 +141,7 @@ open class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.F
             .launchIn(scope)
 
         basePreferences.crashReport().changes()
-            .onEach {
-                try {
-                    FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(it)
-                } catch (e: Exception) {
-                    // Probably already enabled/disabled
-                }
-            }
+            .onEach(TelemetryConfig::setCrashlyticsEnabled)
             .launchIn(scope)
 
         setupNotificationChannels()
