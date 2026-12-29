@@ -1,9 +1,12 @@
 package eu.kanade.tachiyomi.util.storage
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.FileProvider
+import androidx.core.net.toFile
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
 import java.io.File
 
@@ -18,4 +21,13 @@ fun File.getUriCompat(context: Context): Uri {
     } else {
         Uri.fromFile(this)
     }
+}
+
+/**
+ * Returns a uri other apps can open. Files in a folder picked by the user already have one.
+ *
+ * @param context context of application
+ */
+fun UniFile.getUriCompat(context: Context): Uri {
+    return if (uri.scheme == ContentResolver.SCHEME_FILE) uri.toFile().getUriCompat(context) else uri
 }

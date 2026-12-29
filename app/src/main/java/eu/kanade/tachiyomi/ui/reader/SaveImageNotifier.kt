@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -49,13 +50,14 @@ class SaveImageNotifier(private val context: Context) {
             .size(720, 1280)
             .target(
                 onSuccess = {
-                    val bitmap = (it as BitmapDrawable).bitmap
+                    val bitmap = (it.asDrawable(context.resources) as? BitmapDrawable)?.bitmap
                     if (bitmap != null) {
                         showCompleteNotification(file, bitmap)
                     } else {
                         onError(null)
                     }
                 },
+                onError = { onError(null) },
             ).build()
         context.imageLoader.enqueue(request)
     }
@@ -76,13 +78,13 @@ class SaveImageNotifier(private val context: Context) {
             addAction(
                 R.drawable.ic_share_24dp,
                 context.getString(MR.strings.share),
-                NotificationReceiver.shareImagePendingBroadcast(context, file.filePath!!, notificationId),
+                NotificationReceiver.shareImagePendingBroadcast(context, file),
             )
             // Delete action
             addAction(
                 R.drawable.ic_delete_24dp,
                 context.getString(MR.strings.delete),
-                NotificationReceiver.deleteImagePendingBroadcast(context, file.filePath!!, notificationId),
+                NotificationReceiver.deleteImagePendingBroadcast(context, file, notificationId),
             )
 
             updateNotification()

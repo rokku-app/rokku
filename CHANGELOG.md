@@ -56,6 +56,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
 - Fixed extensions being marked as obsolete while their repo was unreachable, and staying that way until the app was restarted
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
+- Fixed the "Picture saved" notification, with its share and delete buttons, never showing after saving a page from the reader
+- Fixed saving or sharing two pages at once doing nothing until a single page had been saved or shared
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed reading progress never reaching the tracker when the first attempt after going back online failed, or when an entry waiting to be sent had been removed from the app
 - Fixed rereading an earlier chapter while offline lowering the progress waiting to be sent to the tracker
