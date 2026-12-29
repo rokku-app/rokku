@@ -61,14 +61,6 @@ class BackupCreator(
                 // Get dir of file and create
                 val dir = UniFile.fromUri(context, uri)
 
-                // Delete older backups
-                val numberOfBackups = backupPreferences.numberOfBackups().get()
-                dir?.listFiles { _, filename -> Backup.filenameRegex.matches(filename) }
-                    .orEmpty()
-                    .sortedByDescending { it.name }
-                    .drop(numberOfBackups - 1)
-                    .forEach { it.delete() }
-
                 // Create new file to place backup
                 dir?.createFile(Backup.getBackupFilename())
             } else {
@@ -117,6 +109,7 @@ class BackupCreator(
 
             if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp().set(Instant.now().toEpochMilli())
+                deleteOlderBackups(uri, file)
             }
 
             return fileUri.toString()
@@ -124,6 +117,19 @@ class BackupCreator(
             Logger.e(e) { "Backup failed: ${e.message}" }
             file?.delete()
             throw e
+        }
+    }
+
+    private fun deleteOlderBackups(dirUri: Uri, newBackup: UniFile) {
+        try {
+            UniFile.fromUri(context, dirUri)
+                ?.listFiles { _, filename -> Backup.filenameRegex.matches(filename) }
+                .orEmpty()
+                .toList()
+                .olderBackups(newBackup, backupPreferences.numberOfBackups().get())
+                .forEach { it.delete() }
+        } catch (e: Exception) {
+            Logger.e(e) { "Failed to delete older backups" }
         }
     }
 
@@ -161,3 +167,11 @@ class BackupCreator(
         return extensionReposBackupCreator()
     }
 }
+
+/**
+ * The backups to delete so only [limit] are left, counting [newBackup], which is never one of them.
+ */
+internal fun List<UniFile>.olderBackups(newBackup: UniFile, limit: Int): List<UniFile> =
+    filter { it.name != newBackup.name }
+        .sortedByDescending { it.name }
+        .drop(limit - 1)
