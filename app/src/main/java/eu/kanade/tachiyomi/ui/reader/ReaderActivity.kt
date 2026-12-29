@@ -20,6 +20,8 @@ import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.text.TextUtils
 import android.text.style.DynamicDrawableSpan
@@ -31,12 +33,15 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.PixelCopy
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -47,6 +52,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
+import androidx.core.graphics.createBitmap
 import androidx.core.net.toFile
 import androidx.core.net.toUri
 import androidx.core.text.buildSpannedString
@@ -244,6 +250,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     private var intentPageNumber: Int? = null
 
     var isLoading = false
+    private var isEnterAnimationDone = false
+    private var waitsForSharedElement = false
 
     private var lastShiftDoubleState: Boolean? = null
     private var indexPageToShift: Int? = null
@@ -281,6 +289,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
     private val connectionsPreferences: ConnectionsPreferences by injectLazy()
     companion object {
+        private const val ENTER_ANIMATION_TIMEOUT = 2000L
         // Once a process: whether the device supports WebGPU does not change while it runs.
         private var highQualityRendererWarned = false
 
@@ -335,6 +344,9 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
                 window.sharedElementEnterTransition = buildContainerTransform(true)
                 window.sharedElementReturnTransition = buildContainerTransform(false)
+                // The cover expanding into the reader outlasts the window's own animation
+                window.sharedElementEnterTransition.addListener(onEnd = { showSurface() })
+                waitsForSharedElement = true
                 // Postpone custom transition until manga ready
                 postponeEnterTransition()
             }
@@ -349,6 +361,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         setCutoutMode()
 
         splashScreen?.configure()
+        isEnterAnimationDone = savedInstanceState != null
 
         wic.isAppearanceLightStatusBars = lightStatusBar
         wic.isAppearanceLightNavigationBars = lightStatusBar
@@ -364,6 +377,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 if (binding.chaptersSheet.root.sheetBehavior.isExpanded()) {
                     binding.chaptersSheet.root.lastScale = binding.chaptersSheet.root.scaleX
                     binding.chaptersSheet.root.sheetBehavior?.collapse()
+                } else if (viewer is WebGpuViewer) {
+                    finishAfterTransition()
                 }
                 reEnableBackPressedCallBack()
             }
@@ -916,10 +931,13 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     }
 
     fun reEnableBackPressedCallBack() {
-        backPressedCallback?.isEnabled = binding.chaptersSheet.chaptersBottomSheet.sheetBehavior.isExpanded()
+        // The system's own back would finish the reader without the chance to freeze the surface
+        backPressedCallback?.isEnabled = viewer is WebGpuViewer ||
+            binding.chaptersSheet.chaptersBottomSheet.sheetBehavior.isExpanded()
     }
 
     override fun finishAfterTransition() {
+        if (freezeSurface(then = ::finishAfterTransition)) return
         if (didTransitionFromChapter && visibleChapterRange.isNotEmpty() &&
             MainActivity.chapterIdToExitTo !in visibleChapterRange
         ) {
@@ -929,6 +947,58 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             super.finishAfterTransition()
         }
     }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        if (!waitsForSharedElement) showSurface()
+    }
+
+    // A SurfaceView is its own layer, which window animations don't move or fade with the rest, so it's
+    // only on screen between them.
+    private fun hideSurfaceUntilEntered(view: View) {
+        if (isEnterAnimationDone) return
+        // The library only adds its surface later, so the whole viewer is hidden
+        view.isInvisible = true
+        // Not every start reports the end of its animation
+        view.postDelayed(::showSurface, ENTER_ANIMATION_TIMEOUT)
+    }
+
+    private fun showSurface() {
+        if (isEnterAnimationDone) return
+        isEnterAnimationDone = true
+        viewer?.getView()?.isVisible = true
+    }
+
+    /**
+     * Swaps the surface for a still of it and then runs [then]. False when there's no surface showing.
+     */
+    private fun freezeSurface(then: () -> Unit): Boolean {
+        val surfaceView = viewer?.getView()?.findSurfaceView()
+            ?.takeIf { it.isVisible && it.width > 0 && it.holder.surface.isValid }
+            ?: return false
+        val bitmap = createBitmap(surfaceView.width, surfaceView.height)
+        PixelCopy.request(
+            surfaceView,
+            bitmap,
+            { result ->
+                if (result == PixelCopy.SUCCESS) {
+                    binding.viewerContainer.addView(
+                        ImageView(this).apply { setImageBitmap(bitmap) },
+                        surfaceView.width,
+                        surfaceView.height,
+                    )
+                }
+                surfaceView.isInvisible = true
+                // One frame for the still to be drawn before the window starts moving
+                binding.viewerContainer.postOnAnimation { binding.viewerContainer.post(then) }
+            },
+            Handler(Looper.getMainLooper()),
+        )
+        return true
+    }
+
+    private fun View.findSurfaceView(): SurfaceView? =
+        this as? SurfaceView ?: (this as? ViewGroup)?.children?.firstNotNullOfOrNull { it.findSurfaceView() }
 
     override fun finish() {
         viewModel.onBackPressed()
@@ -1633,6 +1703,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         }
         viewer = newViewer
         binding.viewerContainer.addView(newViewer.getView())
+        if (newViewer is WebGpuViewer) hideSurfaceUntilEntered(newViewer.getView())
+        reEnableBackPressedCallBack()
 
         if (newViewer.isRightToLeft && !binding.readerNav.pageSeekbar.isVertical) {
             binding.readerNav.leftChapter.compatToolTipText = getString(MR.strings.next_chapter)
