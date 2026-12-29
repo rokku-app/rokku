@@ -29,6 +29,7 @@ import eu.kanade.tachiyomi.util.system.connectivityManager
 import eu.kanade.tachiyomi.util.system.e
 import eu.kanade.tachiyomi.util.system.jobIsRunning
 import eu.kanade.tachiyomi.util.system.localeContext
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CancellationException
@@ -60,7 +61,9 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
             ForegroundInfo(id, notification)
         }
     }
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = logBackgroundJob("App update download") { downloadUpdate() }
+
+    private suspend fun downloadUpdate(): Result {
         val idleRun = inputData.getBoolean(IDLE_RUN, false)
         val url: String
         if (idleRun) {

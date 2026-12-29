@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.util.system.jobIsRunning
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.localeContext
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
@@ -70,7 +71,9 @@ class ExtensionInstallerJob(val context: Context, workerParams: WorkerParameters
         }
     }
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = logBackgroundJob("Extension install") { installExtensions() }
+
+    private suspend fun installExtensions(): Result {
         tryToSetForeground()
 
         instance = WeakReference(this)

@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.jobIsRunning
 import eu.kanade.tachiyomi.util.system.localeContext
+import eu.kanade.tachiyomi.util.system.logBackgroundJob
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.withIOContext
 import eu.kanade.tachiyomi.util.system.workManager
@@ -45,7 +46,9 @@ class BackupRestoreJob(val context: Context, workerParams: WorkerParameters) : C
         )
     }
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = logBackgroundJob("Backup restore") { restoreBackup() }
+
+    private suspend fun restoreBackup(): Result {
         val uriPath = inputData.getString(BackupConst.EXTRA_URI) ?: return Result.failure()
         val uri = Uri.parse(uriPath) ?: return Result.failure()
 
