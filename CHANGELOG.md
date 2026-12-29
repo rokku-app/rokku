@@ -47,6 +47,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed sites opened in WebView seeing a phone when a source asks for a computer or a tablet
 - Fixed the back gesture animation not following the finger on devices with ColorOS 17
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
+- Fixed entries in a category excluded from library updates still being updated when they were also in another category
+- Fixed automatic library updates not running again until the app was restarted, after one failed right at the start
+- Fixed updating a group of the library covering only its first entry if the app was closed before the update started
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"
 - Fixed a chapter being marked as downloaded, and its pages deleted, when the finished CBZ file could not be renamed
 - Fixed automatic backups deleting the oldest backup before the new one was written, which left no backup at all if it failed while keeping only one
