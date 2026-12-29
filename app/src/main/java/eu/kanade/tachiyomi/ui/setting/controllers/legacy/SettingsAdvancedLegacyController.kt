@@ -444,7 +444,7 @@ class SettingsAdvancedLegacyController : SettingsLegacyController() {
 
             switchPreference {
                 bindTo(basePreferences.highQualityRenderer())
-                titleMRes = MR.strings.pref_high_quality_renderer
+                title = context.getString(MR.strings.pref_high_quality_renderer).addBetaTag(context)
                 summaryMRes = MR.strings.pref_high_quality_renderer_summary
             }
 
