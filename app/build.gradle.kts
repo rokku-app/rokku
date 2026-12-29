@@ -285,6 +285,7 @@ dependencies {
     testRuntimeOnly(libs.bundles.test.runtime)
     androidTestImplementation(libs.bundles.test.android)
     testImplementation(kotlinx.coroutines.test)
+    testImplementation(androidx.webkit)
 
     // For detecting memory leaks
     // REF: https://square.github.io/leakcanary/

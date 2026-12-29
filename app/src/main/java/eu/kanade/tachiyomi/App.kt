@@ -291,7 +291,7 @@ open class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.F
                     this@App,
                     this,
                     IntentFilter(ACTION_DISABLE_INCOGNITO_MODE),
-                    ContextCompat.RECEIVER_EXPORTED,
+                    ContextCompat.RECEIVER_NOT_EXPORTED,
                 )
                 registered = true
             }
