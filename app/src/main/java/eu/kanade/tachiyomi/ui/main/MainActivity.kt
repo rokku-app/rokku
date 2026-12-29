@@ -57,6 +57,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.DisplayFeature
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import ca.mpreg.webgpuviewer.renderer.WebGpuRenderer
 import co.touchlab.kermit.Logger
 import com.bluelinelabs.conductor.Conductor
 import com.bluelinelabs.conductor.Controller
@@ -297,6 +298,11 @@ open class MainActivity : BaseActivity<MainActivityBinding>() {
         window.sharedElementsUseOverlay = false
 
         super.onCreate(savedInstanceState)
+
+        // Creating the GPU device blocks its caller, so it's done before the reader asks for it
+        lifecycleScope.launchIO {
+            if (basePreferences.highQualityRenderer().get()) runCatching { WebGpuRenderer.isAvailable }
+        }
 
         DiscordTokenStore.init(applicationContext)
         if (connectionsPreferences.enableDiscordRPC().get()) {
