@@ -127,7 +127,11 @@ class ErrorPage internal constructor(
 }
 
 /** A page still downloading: the reader's progress ring. */
-class ProgressPage(viewer: WebGpuViewer) : ReaderComposePage(viewer) {
+class ProgressPage(viewer: WebGpuViewer) : ReaderComposePage(
+    viewer,
+    // The spinning ring is captured every frame, so the pager's page is only as tall as it is.
+    if (viewer is WebGpuViewerContinuous) ComposePageSize.Auto else ComposePageSize.Wrap,
+) {
     init {
         isPlaceholder = true
     }
@@ -155,7 +159,9 @@ class ProgressPage(viewer: WebGpuViewer) : ReaderComposePage(viewer) {
     override fun PageContent() {
         val isInverted = { isInvertedFromTheme() }
         if (viewer !is WebGpuViewerContinuous) {
-            CombinedCircularProgressIndicator(progress = { progress }, isInverted = isInverted)
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CombinedCircularProgressIndicator(progress = { progress }, isInverted = isInverted)
+            }
             return
         }
         // WebtoonPageHolder centred its spinner below a quarter-height top margin, which puts it
