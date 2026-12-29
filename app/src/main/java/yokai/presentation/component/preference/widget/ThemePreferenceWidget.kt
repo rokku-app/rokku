@@ -27,7 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,24 +68,35 @@ fun ThemePreferenceWidget(
     val darkTheme by remember { preferences.darkTheme() }.collectAsState()
     val isAmoled by remember { preferences.themeDarkAmoled() }.collectAsState()
 
+    // The preferences change before the activity recreates, while the colors are still the old ones
+    var selectionBeforeRecreation by remember { mutableStateOf<Pair<Themes?, Themes?>?>(null) }
+    val currentSelection = Pair(
+        lightTheme.takeIf { nightMode != AppCompatDelegate.MODE_NIGHT_YES },
+        darkTheme.takeIf { nightMode != AppCompatDelegate.MODE_NIGHT_NO },
+    )
+    val (selectedLight, selectedDark) = selectionBeforeRecreation ?: currentSelection
+
+    fun select(theme: Themes, isDarkTheme: Boolean, wasSelected: Boolean) {
+        if (preferences.selectTheme(context, theme, isDarkTheme, wasSelected)) {
+            selectionBeforeRecreation = currentSelection
+            onRecreate()
+        }
+    }
+
     Column {
         ThemeRow(
             title = stringResource(MR.strings.light_theme),
             isDarkTheme = false,
-            selected = lightTheme.takeIf { nightMode != AppCompatDelegate.MODE_NIGHT_YES },
+            selected = selectedLight,
             isAmoled = isAmoled,
-            onClick = { theme, wasSelected ->
-                if (preferences.selectTheme(context, theme, isDarkTheme = false, wasSelected)) onRecreate()
-            },
+            onClick = { theme, wasSelected -> select(theme, isDarkTheme = false, wasSelected) },
         )
         ThemeRow(
             title = stringResource(MR.strings.dark_theme),
             isDarkTheme = true,
-            selected = darkTheme.takeIf { nightMode != AppCompatDelegate.MODE_NIGHT_NO },
+            selected = selectedDark,
             isAmoled = isAmoled,
-            onClick = { theme, wasSelected ->
-                if (preferences.selectTheme(context, theme, isDarkTheme = true, wasSelected)) onRecreate()
-            },
+            onClick = { theme, wasSelected -> select(theme, isDarkTheme = true, wasSelected) },
         )
     }
 }
@@ -140,7 +153,13 @@ private fun ThemeCard(
     Column(
         modifier = Modifier
             .width(110.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .padding(start = 6.dp, top = 6.dp, end = 6.dp),
     ) {
         Box(

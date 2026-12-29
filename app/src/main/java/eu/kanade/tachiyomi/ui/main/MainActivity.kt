@@ -175,7 +175,8 @@ import android.R as AR
 open class MainActivity : BaseActivity<MainActivityBinding>() {
 
     protected lateinit var router: Router
-    private var recreatingForSettingsChange = false
+    var recreatingForSettingsChange = false
+        private set
 
     protected val searchDrawable by lazy { contextCompatDrawable(R.drawable.ic_search_24dp) }
     protected val backDrawable by lazy { contextCompatDrawable(R.drawable.ic_arrow_back_24dp) }

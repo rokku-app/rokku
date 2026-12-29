@@ -10,13 +10,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import eu.kanade.tachiyomi.core.storage.preference.collectAsState
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.compose.LocalBackPress
 import eu.kanade.tachiyomi.util.compose.LocalDialogHostState
 import eu.kanade.tachiyomi.util.compose.currentOrThrow
@@ -77,7 +80,7 @@ fun SettingsScaffold(
 ) {
     val preferences: PreferencesHelper by injectLazy()
     val useLargeAppBar by preferences.useLargeToolbar().collectAsState()
-    val listState = rememberLazyListState()
+    val listState = rememberRecreationProofListState(title)
 
     SettingsScaffold(
         title = title,
@@ -93,6 +96,28 @@ fun SettingsScaffold(
             contentPadding = innerPadding,
         )
     }
+}
+
+private var positionBeforeRecreation: Triple<String, Int, Int>? = null
+
+// The activity recreates itself to apply some settings, and the view is gone before its state gets saved
+@Composable
+private fun rememberRecreationProofListState(key: String): LazyListState {
+    val position = positionBeforeRecreation?.takeIf { it.first == key }
+    val listState = rememberLazyListState(position?.second ?: 0, position?.third ?: 0)
+    val activity = LocalContext.current as? MainActivity
+
+    DisposableEffect(key) {
+        positionBeforeRecreation = null
+        onDispose {
+            if (activity?.recreatingForSettingsChange == true) {
+                positionBeforeRecreation =
+                    Triple(key, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+            }
+        }
+    }
+
+    return listState
 }
 
 @Composable
