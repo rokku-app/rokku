@@ -102,6 +102,9 @@ class MangaBackupRestorer(
                 manga.copyFrom(dbManga)
                 manga.fetch_interval = dbManga.fetch_interval
                 manga.next_update = dbManga.next_update
+                manga.last_update = dbManga.last_update
+                manga.hide_title = dbManga.hide_title
+                mergeFavorite(manga, dbManga)
                 // copyFrom() favors the already-tracked db manga's memo, same as it does for
                 // status/update_strategy, but memo is user data rather than source-refreshed
                 // data: fall back to the backup's memo when the db manga doesn't have one yet.
@@ -131,6 +134,14 @@ class MangaBackupRestorer(
 
         onComplete(manga)
         LibraryUpdateJob.updateMutableFlow.tryEmit(manga.id)
+    }
+
+    private fun mergeFavorite(manga: Manga, dbManga: Manga) {
+        manga.date_added = listOf(manga, dbManga)
+            .filter { it.favorite && it.date_added > 0 }
+            .minOfOrNull { it.date_added }
+            ?: 0
+        manga.favorite = manga.favorite || dbManga.favorite
     }
 
     /**
@@ -183,7 +194,7 @@ class MangaBackupRestorer(
      * along with every chapter the manga now has.
      */
     private suspend fun restoreChapters(manga: Manga, chapters: List<Chapter>): Pair<List<Chapter>, List<Chapter>> {
-        val dbChapters = getChapter.awaitAll(manga)
+        val dbChapters = getChapter.awaitAll(manga, filterScanlators = false)
 
         // Backups can contain the same chapter url more than once (e.g. re-exported after a
         // partial restore). Without deduping, every duplicate that doesn't match an existing
@@ -198,11 +209,10 @@ class MangaBackupRestorer(
             if (dbChapter != null) {
                 chapter.id = dbChapter.id
                 chapter.copyFrom(dbChapter as SChapter)
-                if (dbChapter.read && !chapter.read) {
-                    chapter.read = dbChapter.read
+                if ((dbChapter.read && !chapter.read) || dbChapter.last_page_read > chapter.last_page_read) {
+                    chapter.read = chapter.read || dbChapter.read
                     chapter.last_page_read = dbChapter.last_page_read
-                } else if (chapter.last_page_read == 0 && dbChapter.last_page_read != 0) {
-                    chapter.last_page_read = dbChapter.last_page_read
+                    chapter.pages_left = dbChapter.pages_left
                 }
                 if (!chapter.bookmark && dbChapter.bookmark) {
                     chapter.bookmark = dbChapter.bookmark
@@ -284,22 +294,19 @@ class MangaBackupRestorer(
         val chapterIdByUrl = persistedChapters.associate { it.url to it.id }
         val dbHistoryByChapterId = getHistory.awaitAllByMangaId(manga.id!!).associateBy { it.chapter_id }
 
-        val historyToBeUpdated = history.mapNotNull { (url, lastRead, readDuration) ->
-            val chapterId = chapterIdByUrl[url] ?: return@mapNotNull null
-            val dbHistory = dbHistoryByChapterId[chapterId]
-            if (dbHistory != null) {
-                dbHistory.apply {
-                    last_read = max(lastRead, dbHistory.last_read)
-                    time_read = max(readDuration, dbHistory.time_read)
-                }
-            } else {
+        val historyToBeUpdated = history
+            .filter { chapterIdByUrl[it.url] != null }
+            .groupBy { chapterIdByUrl.getValue(it.url)!! }
+            .map { (chapterId, copies) ->
+                val dbHistory = dbHistoryByChapterId[chapterId]
+                val dbTimeRead = dbHistory?.time_read ?: 0
                 History.create().apply {
                     chapter_id = chapterId
-                    last_read = lastRead
-                    time_read = readDuration
+                    last_read = max(copies.maxOf { it.lastRead }, dbHistory?.last_read ?: 0)
+                    // The upsert adds this to the time already saved
+                    time_read = max(copies.sumOf { it.readDuration } - dbTimeRead, 0)
                 }
             }
-        }
         upsertHistory.awaitBulk(historyToBeUpdated)
     }
 
