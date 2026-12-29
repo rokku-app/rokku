@@ -247,6 +247,11 @@ class CrashlyticsLogWriter : LogWriter() {
      * Russian paid-chapter notice ("Глава платная. "), an extension finding no images on the
      * site's mobile reader page, and DownloadManager failing because external storage is
      * unavailable.
+     *
+     * Also skips more extension outcomes: a daily image quota, log in and outdated-reader prompts, a
+     * stale chapter list and an empty page list worded in the source's language, a failed challenge
+     * token, a captcha the user dismissed, a site answering "app conf not found" where JSON was
+     * expected, and the 8Muses parser failing on its site's album tree (matched by its own frames).
      */
     internal fun Throwable.isIgnoredForCrashlytics(): Boolean {
         var current: Throwable? = this
@@ -364,6 +369,7 @@ class CrashlyticsLogWriter : LogWriter() {
                     // EOF case above does.
                     current.message?.contains("JSON input: null") == true ||
                     current.message?.contains("JSON input: Under maintenance") == true ||
+                    current.message?.contains("JSON input: app conf not found") == true ||
                     // A multisrc theme (shared by several extensions) failing to decode a
                     // site's response into its own DTO - the site's API/markup changed.
                     current.message?.contains("eu.kanade.tachiyomi.multisrc.") == true ||
@@ -380,6 +386,13 @@ class CrashlyticsLogWriter : LogWriter() {
                     // The extension's installed APK no longer contains this source class -
                     // ExtensionLoader.loadExtension already catches this per extension.
                     current.message?.startsWith("eu.kanade.tachiyomi.extension.") == true
+                ) {
+                    return true
+                }
+
+                // The 8Muses extension popping an empty stack while parsing its site's album tree.
+                is NoSuchElementException -> if (
+                    current.stackTrace.any { it.className.startsWith("eu.kanade.tachiyomi.extension.en.eightmuses.") }
                 ) {
                     return true
                 }
@@ -426,6 +439,13 @@ class CrashlyticsLogWriter : LogWriter() {
                 current.message == "No se encontró la lista de páginas" ||
                 current.message == "禁漫服务器异常，请稍后重试" ||
                 current.message == "Эта глава платная. Используйте сайт, чтобы купить и прочитать ее." ||
+                current.message == "今日圖片讀取次數已達上限，請在擴展設定中登入帳號，或明天再來！" ||
+                current.message == "Log in via WebView to read this episode" ||
+                current.message == "El lector del sitio cambió, actualiza la extensión" ||
+                current.message == "Failed to fetch challenge token!" ||
+                current.message == "Captcha cancelled" ||
+                current.message == "Atualize a lista de capítulos" ||
+                current.message == "No se encontraron páginas en el capítulo" ||
                 // The full message is "<prefix>: <raw SQL query> - Can't find FULLTEXT index ...".
                 current.message?.endsWith("Can't find FULLTEXT index matching the column list") == true ||
                 // Extensions phrase this differently (e.g. "Refresh the chapter list."); match loosely.

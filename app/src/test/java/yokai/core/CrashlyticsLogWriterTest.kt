@@ -436,4 +436,27 @@ class CrashlyticsLogWriterTest {
         ignored(IllegalStateException("No images found on the mobile reader page")) shouldBe true
         ignored(IllegalStateException("Failed to get external storage files directory")) shouldBe true
     }
+
+    @Test
+    fun `extension outcomes from the 2026-12-28 batch are ignored`() {
+        ignored(IOException("今日圖片讀取次數已達上限，請在擴展設定中登入帳號，或明天再來！")) shouldBe true
+        ignored(Exception("Log in via WebView to read this episode")) shouldBe true
+        ignored(IOException("El lector del sitio cambió, actualiza la extensión")) shouldBe true
+        ignored(IOException("Failed to fetch challenge token!")) shouldBe true
+        ignored(IOException("Captcha cancelled")) shouldBe true
+        ignored(Exception("Atualize a lista de capítulos")) shouldBe true
+        ignored(IOException("No se encontraron páginas en el capítulo")) shouldBe true
+        ignored(IOException(SerializationException("Unexpected JSON token\nJSON input: app conf not found"))) shouldBe true
+    }
+
+    @Test
+    fun `an empty stack is ignored only when the 8Muses extension raised it`() {
+        val fromExtension = NoSuchElementException("ArrayDeque is empty.").apply {
+            stackTrace = arrayOf(
+                StackTraceElement("eu.kanade.tachiyomi.extension.en.eightmuses.EightMuses", "u", null, 3),
+            )
+        }
+        ignored(fromExtension) shouldBe true
+        ignored(NoSuchElementException("ArrayDeque is empty.")) shouldBe false
+    }
 }
