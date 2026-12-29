@@ -609,7 +609,7 @@
     <string name="pref_always_decode_long_strip_with_ssiv">Use legacy decoder for long strip reader</string>
     <string name="pref_always_decode_long_strip_with_ssiv_summary">Affects performance. Only enable if reducing bitmap threshold doesn\'t fix blank image issues</string>
     <string name="pref_double_tap_zoom">Double tap to zoom</string>
-    <string name="pref_high_quality_renderer">Use high quality renderer (experimental)</string>
+    <string name="pref_high_quality_renderer">Use high quality renderer</string>
     <string name="pref_high_quality_renderer_summary">Draws pages with WebGPU for sharper scaling, page turn animations and custom shaders. Turn it off if pages don\'t show</string>
     <string name="webgpu_unsupported">This device can\'t run the high quality renderer</string>
     <string name="webgpu_device_lost">The high quality renderer stopped working. Restart the app to use it again</string>
