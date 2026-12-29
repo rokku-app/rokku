@@ -19,7 +19,11 @@ data class ReaderChapter(val chapter: Chapter) {
 
     var pageLoader: PageLoader? = null
 
+    // Comes from the stored last page read, which can be negative; viewers only cap the upper bound.
     var requestedPage: Int = 0
+        set(value) {
+            field = value.coerceAtLeast(0)
+        }
 
     private var references = 0
 

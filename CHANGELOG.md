@@ -38,6 +38,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Crop borders now also works on AVIF and CMYK JPEG pages
 
 ### Fixes
+- Fixed a crash when opening a chapter whose saved reading position was invalid
 - Fixed a possible crash when installing several extensions at once with the Shizuku installer
 - Fixed searching Recents ignoring the case of letters outside the Latin alphabet, such as Cyrillic or accented letters, so "ёлка" now finds "Ёлка"
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
