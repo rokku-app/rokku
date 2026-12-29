@@ -577,6 +577,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
                     pref = basePreferences.highQualityRenderer(),
                     title = stringResource(MR.strings.pref_high_quality_renderer),
                     subtitle = stringResource(MR.strings.pref_high_quality_renderer_summary),
+                    isBeta = true,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     pref = readerPreferences.debugMode(),
