@@ -54,6 +54,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed a chapter being marked as downloaded, and its pages deleted, when the finished CBZ file could not be renamed
 - Fixed automatic backups deleting the oldest backup before the new one was written, which left no backup at all if it failed while keeping only one
 - Fixed extension repos in a Rokku backup restoring as broken stores in Mihon, and Mihon backups losing their store details when restored in Rokku
+- Fixed extensions being marked as obsolete while their repo was unreachable, and staying that way until the app was restarted
 - Fixed a removed extension repo coming back when it was removed while repos were being refreshed
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed reading progress never reaching the tracker when the first attempt after going back online failed, or when an entry waiting to be sent had been removed from the app
