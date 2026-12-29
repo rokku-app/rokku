@@ -926,6 +926,9 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             finish()
         } else {
             viewModel.onBackPressed()
+            // The return transition lays the reader out at the size of the view it goes back to, which would
+            // scroll the long strip to other pages while it's still on screen
+            (viewer as? WebtoonViewer)?.recycler?.keepsPagesInPlace = true
             super.finishAfterTransition()
         }
     }
