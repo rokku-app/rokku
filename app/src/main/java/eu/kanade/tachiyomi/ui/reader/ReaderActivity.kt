@@ -65,6 +65,7 @@ import androidx.core.view.WindowInsetsCompat.Type.statusBars
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -344,8 +345,6 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
                 window.sharedElementEnterTransition = buildContainerTransform(true)
                 window.sharedElementReturnTransition = buildContainerTransform(false)
-                // The cover expanding into the reader outlasts the window's own animation
-                window.sharedElementEnterTransition.addListener(onEnd = { showSurface() })
                 waitsForSharedElement = true
                 // Postpone custom transition until manga ready
                 postponeEnterTransition()
@@ -974,7 +973,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
      */
     private fun freezeSurface(then: () -> Unit): Boolean {
         val surfaceView = viewer?.getView()?.findSurfaceView()
-            ?.takeIf { it.isVisible && it.width > 0 && it.holder.surface.isValid }
+            ?.takeIf { it.translationX == 0f && it.width > 0 && it.holder.surface.isValid }
             ?: return false
         val bitmap = createBitmap(surfaceView.width, surfaceView.height)
         PixelCopy.request(
@@ -988,7 +987,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                         surfaceView.height,
                     )
                 }
-                surfaceView.isInvisible = true
+                // Hiding it destroys the surface while a frame may still be presenting, which loses the GPU device
+                surfaceView.translationX = binding.root.width.toFloat()
                 // One frame for the still to be drawn before the window starts moving
                 binding.viewerContainer.postOnAnimation { binding.viewerContainer.post(then) }
             },
@@ -1743,6 +1743,15 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         val viewerMode = ReadingModeType.fromPreference(viewModel.state.value.manga?.readingModeType ?: 0)
         binding.chaptersSheet.readingMode.setImageResource(viewerMode.iconRes)
         startPostponedEnterTransition()
+        if (waitsForSharedElement) showSurfaceAfterSharedElement()
+    }
+
+    // Some devices never report the end of the transition, so it's timed from its first frames
+    private fun showSurfaceAfterSharedElement() {
+        val duration = window.sharedElementEnterTransition.duration
+        binding.root.doOnPreDraw { root ->
+            root.postOnAnimation { root.postOnAnimation { root.postDelayed(::showSurface, duration) } }
+        }
     }
 
     override fun onPause() {
