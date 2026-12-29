@@ -1072,6 +1072,9 @@ open class WebGpuViewer(
 
     override fun getView(): View = pager
 
+    val isPageDecoded: Boolean
+        get() = currentPage?.isDecoded == true
+
     private val cropBorders: Boolean
         get() = if (isContinuous) longStrip.cropBorders else paged.page.cropBorders
 

@@ -23,6 +23,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.TextUtils
 import android.text.style.DynamicDrawableSpan
 import android.text.style.ImageSpan
@@ -253,6 +254,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     var isLoading = false
     private var isEnterAnimationDone = false
     private var waitsForSharedElement = false
+    private var enterStill: ImageView? = null
 
     private var lastShiftDoubleState: Boolean? = null
     private var indexPageToShift: Int? = null
@@ -291,6 +293,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     private val connectionsPreferences: ConnectionsPreferences by injectLazy()
     companion object {
         private const val ENTER_ANIMATION_TIMEOUT = 2000L
+        private const val ENTER_STILL_REFRESH = 64L
         // Once a process: whether the device supports WebGPU does not change while it runs.
         private var highQualityRendererWarned = false
 
@@ -952,49 +955,73 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         if (!waitsForSharedElement) showSurface()
     }
 
-    // A SurfaceView is its own layer, which window animations don't move or fade with the rest, so it's
-    // only on screen between them.
+    // A SurfaceView is its own layer, which window animations don't move or fade with the rest, so it
+    // draws off screen during them and a still of it takes its place in the window.
     private fun hideSurfaceUntilEntered(view: View) {
         if (isEnterAnimationDone) return
-        // The library only adds its surface later, so the whole viewer is hidden
-        view.isInvisible = true
+        // Moved instead of hidden: an invisible one has no surface to draw the page on
+        view.translationX = resources.displayMetrics.widthPixels.toFloat()
         // Not every start reports the end of its animation
         view.postDelayed(::showSurface, ENTER_ANIMATION_TIMEOUT)
+        mirrorSurfaceWhileEntering()
+    }
+
+    private fun mirrorSurfaceWhileEntering() {
+        if (isEnterAnimationDone) return
+        val webGpuViewer = viewer as? WebGpuViewer ?: return
+        val surfaceView = webGpuViewer.getView().findSurfaceView()
+        if (webGpuViewer.isPageDecoded && surfaceView != null) {
+            copySurface(surfaceView) { bitmap ->
+                if (bitmap != null && !isEnterAnimationDone) {
+                    val still = enterStill ?: addStill(surfaceView).also { enterStill = it }
+                    still.setImageBitmap(bitmap)
+                }
+            }
+        }
+        binding.viewerContainer.postDelayed(::mirrorSurfaceWhileEntering, ENTER_STILL_REFRESH)
     }
 
     private fun showSurface() {
         if (isEnterAnimationDone) return
         isEnterAnimationDone = true
-        viewer?.getView()?.isVisible = true
+        viewer?.getView()?.translationX = 0f
+        val still = enterStill ?: return
+        enterStill = null
+        // Kept until the surface is back in place, so there's no blank frame in between
+        still.postOnAnimation { still.postOnAnimation { binding.viewerContainer.removeView(still) } }
     }
 
     /**
      * Swaps the surface for a still of it and then runs [then]. False when there's no surface showing.
      */
     private fun freezeSurface(then: () -> Unit): Boolean {
+        if (!isEnterAnimationDone) return false
         val surfaceView = viewer?.getView()?.findSurfaceView()
             ?.takeIf { it.translationX == 0f && it.width > 0 && it.holder.surface.isValid }
             ?: return false
+        copySurface(surfaceView) { bitmap ->
+            if (bitmap != null) addStill(surfaceView).setImageBitmap(bitmap)
+            // Hiding it destroys the surface while a frame may still be presenting, which loses the GPU device
+            surfaceView.translationX = binding.root.width.toFloat()
+            // One frame for the still to be drawn before the window starts moving
+            binding.viewerContainer.postOnAnimation { binding.viewerContainer.post(then) }
+        }
+        return true
+    }
+
+    private fun copySurface(surfaceView: SurfaceView, onCopied: (Bitmap?) -> Unit) {
+        if (surfaceView.width == 0 || !surfaceView.holder.surface.isValid) return
         val bitmap = createBitmap(surfaceView.width, surfaceView.height)
         PixelCopy.request(
             surfaceView,
             bitmap,
-            { result ->
-                if (result == PixelCopy.SUCCESS) {
-                    binding.viewerContainer.addView(
-                        ImageView(this).apply { setImageBitmap(bitmap) },
-                        surfaceView.width,
-                        surfaceView.height,
-                    )
-                }
-                // Hiding it destroys the surface while a frame may still be presenting, which loses the GPU device
-                surfaceView.translationX = binding.root.width.toFloat()
-                // One frame for the still to be drawn before the window starts moving
-                binding.viewerContainer.postOnAnimation { binding.viewerContainer.post(then) }
-            },
+            { result -> onCopied(bitmap.takeIf { result == PixelCopy.SUCCESS }) },
             Handler(Looper.getMainLooper()),
         )
-        return true
+    }
+
+    private fun addStill(surfaceView: SurfaceView) = ImageView(this).also {
+        binding.viewerContainer.addView(it, surfaceView.width, surfaceView.height)
     }
 
     private fun View.findSurfaceView(): SurfaceView? =
@@ -1748,7 +1775,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
 
     // Some devices never report the end of the transition, so it's timed from its first frames
     private fun showSurfaceAfterSharedElement() {
-        val duration = window.sharedElementEnterTransition.duration
+        val scale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        val duration = (window.sharedElementEnterTransition.duration * scale).toLong()
         binding.root.doOnPreDraw { root ->
             root.postOnAnimation { root.postOnAnimation { root.postDelayed(::showSurface, duration) } }
         }
