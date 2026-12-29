@@ -53,6 +53,8 @@ open class WebtoonRecyclerView @JvmOverloads constructor(
 
     var doubleTapZoom = true
 
+    var keepsPagesInPlace = false
+
     private val minRate
         get() = if (canZoomOut) MIN_RATE else DEFAULT_RATE
 
@@ -64,6 +66,10 @@ open class WebtoonRecyclerView @JvmOverloads constructor(
 
     init {
         useDecayFling()
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        if (!keepsPagesInPlace) super.onLayout(changed, l, t, r, b)
     }
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
