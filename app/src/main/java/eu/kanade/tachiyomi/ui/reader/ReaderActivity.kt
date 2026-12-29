@@ -291,9 +291,11 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     private val basePreferences: BasePreferences by injectLazy()
 
     private val connectionsPreferences: ConnectionsPreferences by injectLazy()
+
     companion object {
         private const val ENTER_ANIMATION_TIMEOUT = 2000L
         private const val ENTER_STILL_REFRESH = 64L
+
         // Once a process: whether the device supports WebGPU does not change while it runs.
         private var highQualityRendererWarned = false
 
