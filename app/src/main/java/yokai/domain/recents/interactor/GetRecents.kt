@@ -2,6 +2,7 @@ package yokai.domain.recents.interactor
 
 import eu.kanade.tachiyomi.data.database.models.MangaChapter
 import eu.kanade.tachiyomi.data.database.models.MangaChapterHistory
+import eu.kanade.tachiyomi.domain.manga.models.Manga
 import yokai.domain.chapter.ChapterRepository
 import yokai.domain.history.HistoryRepository
 import yokai.util.limitAndOffset
@@ -19,7 +20,7 @@ class GetRecents(
     ): List<MangaChapter> {
         val (limit, actualOffset) = limitAndOffset(true, isResuming, offset)
 
-        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+        return searchByTitle(search, limit, actualOffset, { it.manga }) { query, queryLimit, queryOffset ->
             chapterRepository.getRecents(filterScanlators, query, queryLimit, queryOffset, categoryIds)
         }
     }
@@ -32,7 +33,7 @@ class GetRecents(
     ): List<MangaChapterHistory> {
         val (limit, actualOffset) = limitAndOffset(true, isResuming, offset)
 
-        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+        return searchByTitle(search, limit, actualOffset, { it.manga }) { query, queryLimit, queryOffset ->
             historyRepository.getRecentsUngrouped(filterScanlators, query, queryLimit, queryOffset)
         }
     }
@@ -45,7 +46,7 @@ class GetRecents(
     ): List<MangaChapterHistory> {
         val (limit, actualOffset) = limitAndOffset(true, isResuming, offset)
 
-        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+        return searchByTitle(search, limit, actualOffset, { it.manga }) { query, queryLimit, queryOffset ->
             historyRepository.getRecentsBySeries(filterScanlators, query, queryLimit, queryOffset)
         }
     }
@@ -60,7 +61,7 @@ class GetRecents(
     ): List<MangaChapterHistory> {
         val (limit, actualOffset) = limitAndOffset(isEndless, isResuming, offset)
 
-        return searchByTitle(search, limit, actualOffset, { it.manga.ogTitle }) { query, queryLimit, queryOffset ->
+        return searchByTitle(search, limit, actualOffset, { it.manga }) { query, queryLimit, queryOffset ->
             historyRepository.getRecentsAll(includeRead, filterScanlators, query, queryLimit, queryOffset)
         }
     }
@@ -82,13 +83,16 @@ class GetRecents(
         search: String,
         limit: Long,
         offset: Long,
-        title: (T) -> String,
+        manga: (T) -> Manga,
         query: suspend (search: String, limit: Long, offset: Long) -> List<T>,
     ): List<T> {
         if (!search.hasNonAsciiCasedLetter()) return query(search, limit, offset)
         val lowercaseSearch = search.lowercase()
         return query("", NO_LIMIT, 0L)
-            .filter { title(it).lowercase().contains(lowercaseSearch) }
+            .filter {
+                val item = manga(it)
+                item.ogTitle.lowercase().contains(lowercaseSearch) || item.title.lowercase().contains(lowercaseSearch)
+            }
             .drop(offset.toInt())
             .take(limit.toInt())
     }

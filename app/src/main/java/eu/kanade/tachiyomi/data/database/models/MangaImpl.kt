@@ -175,9 +175,9 @@ open class MangaImpl(
             val oldTitle = this.ogTitle
             this.ogTitle = remoteTitle
 
-            val db: DownloadManager by injectLazy()
-            val provider = DownloadProvider(db.context)
-            provider.renameMangaFolder(oldTitle, this.ogTitle, source)
+            val downloadManager: DownloadManager by injectLazy()
+            val provider = DownloadProvider(downloadManager.context)
+            if (provider.renameMangaFolder(oldTitle, this.ogTitle, source)) downloadManager.refreshCache()
         }
         super.copyFrom(other)
     }

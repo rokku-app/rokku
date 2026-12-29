@@ -57,6 +57,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed rereading an earlier chapter while offline lowering the progress waiting to be sent to the tracker
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters
+- Fixed the title, author and other details you edited being saved over the original ones by library updates, so resetting them did not bring the originals back
+- Fixed downloads of an entry disappearing from the app when its title changed and there was already a download folder with the new title
 - Fixed a crash when installing an extension while the device's storage was unavailable; the install now fails with an error instead
 - Fixed library covers being replaced by a plain color when a source sends a web page instead of the cover ([@IMXEren](https://github.com/IMXEren))
 - Fixed the app freezing (app-not-responding) when several sources stopped responding during a global search or migration ([@IMXEren](https://github.com/IMXEren))
