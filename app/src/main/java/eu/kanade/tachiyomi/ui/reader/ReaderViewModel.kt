@@ -156,6 +156,8 @@ class ReaderViewModel(
      */
     private var chapterReadStartTime: Long? = null
 
+    private val finishWatcher = ChapterFinishWatcher(viewModelScope)
+
     /**
      * Relay used when loading prev/next chapter needed to lock the UI (with a dialog).
      */
@@ -552,8 +554,14 @@ class ReaderViewModel(
         if (!showsRequestedPage) selectedChapter.requestedPage = page.index
 
         // Save last page read and mark as read if needed
-        viewModelScope.launchNonCancellableIO {
-            saveChapterProgress(selectedChapter, page, hasExtraPage)
+        lateinit var save: Job
+        val chapterFinished = finishWatcher.onPageSelected(page, hasExtraPage) {
+            // So this save can't overwrite the read flag with the one taken before the page loaded
+            save.join()
+            withIOContext { saveChapterProgress(selectedChapter, page, chapterFinished = true) }
+        }
+        save = viewModelScope.launchNonCancellableIO {
+            saveChapterProgress(selectedChapter, page, chapterFinished)
         }
 
         if (selectedChapter != currentChapters.currChapter) {
@@ -653,7 +661,7 @@ class ReaderViewModel(
      * Saves this [readerChapter]'s progress (last read page and whether it's read).
      * If incognito mode isn't on or has at least 1 tracker
      */
-    private suspend fun saveChapterProgress(readerChapter: ReaderChapter, page: ReaderPage, hasExtraPage: Boolean) {
+    private suspend fun saveChapterProgress(readerChapter: ReaderChapter, page: ReaderPage, chapterFinished: Boolean) {
         getChapter.awaitById(readerChapter.chapter.id!!)?.let { dbChapter ->
             readerChapter.chapter.bookmark = dbChapter.bookmark
         }
@@ -662,11 +670,7 @@ class ReaderViewModel(
         if (shouldTrack && page.status !is Page.State.Error) {
             readerChapter.chapter.last_page_read = page.index
             readerChapter.chapter.pages_left = (readerChapter.pages?.size ?: page.index) - page.index
-            // For double pages, check if the second to last page is doubled up
-            if (
-                (readerChapter.pages?.lastIndex == page.index && page.firstHalf != true) ||
-                (hasExtraPage && readerChapter.pages?.lastIndex?.minus(1) == page.index)
-            ) {
+            if (chapterFinished) {
                 onChapterReadComplete(readerChapter)
             }
 
