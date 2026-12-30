@@ -252,6 +252,9 @@ class CrashlyticsLogWriter : LogWriter() {
      * stale chapter list and an empty page list worded in the source's language, a failed challenge
      * token, a captcha the user dismissed, a site answering "app conf not found" where JSON was
      * expected, and the 8Muses parser failing on its site's album tree (matched by its own frames).
+     *
+     * Also skips a Google Drive extension with no folder links configured, and an extension
+     * failing to sign its request because the site answered with an HTTP error.
      */
     internal fun Throwable.isIgnoredForCrashlytics(): Boolean {
         var current: Throwable? = this
@@ -324,6 +327,8 @@ class CrashlyticsLogWriter : LogWriter() {
                     current.message == "Failed to bypass Cloudflare" ||
                     current.message == "Image format not supported" ||
                     current.message == "Missing username or password" ||
+                    // An extension failing to sign its request because the site rejected it.
+                    current.message?.startsWith("Não foi possível assinar a requisição (HTTP ") == true ||
                     current.message == "Open webview to refresh token" ||
                     current.message == "Premium chapter. Not available." ||
                     current.message == "Error: Reader module not found" ||
@@ -417,6 +422,7 @@ class CrashlyticsLogWriter : LogWriter() {
                 current.message == "Hikka: The token is expired" ||
                 current.message == "MangaBaka: The token is expired" ||
                 current.message == "Page list not found" ||
+                current.message == "Add Google Drive folder links in the extension settings" ||
                 current.message == "Failed to pass browser check" ||
                 current.message == "Missing Madara post ID from redirection" ||
                 current.message == "The reader didn't load any pages" ||
