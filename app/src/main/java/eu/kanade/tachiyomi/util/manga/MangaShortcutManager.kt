@@ -99,16 +99,7 @@ class MangaShortcutManager(
                                         ?: context.getString(MR.strings.manga),
                                 )
                                 .setIcon(
-                                    if (bitmap !=
-                                        null
-                                    ) if (android.os.Build.VERSION.SDK_INT >=
-                                        android.os.Build.VERSION_CODES.O
-                                    ) {
-                                        Icon.createWithAdaptiveBitmap(bitmap.toSquare())
-                                    } else {
-                                        Icon.createWithBitmap(bitmap)
-                                    }
-                                    else {
+                                    bitmap?.toShortcutIcon() ?: run {
                                         Icon.createWithResource(context, R.drawable.ic_book_24dp)
                                     },
                                 )
@@ -126,16 +117,7 @@ class MangaShortcutManager(
                                 .setShortLabel(item.name)
                                 .setLongLabel(item.name)
                                 .setIcon(
-                                    if (bitmap !=
-                                        null
-                                    ) if (android.os.Build.VERSION.SDK_INT >=
-                                        android.os.Build.VERSION_CODES.O
-                                    ) {
-                                        Icon.createWithAdaptiveBitmap(bitmap.toSquare())
-                                    } else {
-                                        Icon.createWithBitmap(bitmap)
-                                    }
-                                    else {
+                                    bitmap?.toShortcutIcon() ?: run {
                                         Icon.createWithResource(
                                             context,
                                             R.drawable.sc_extensions_48dp,
@@ -164,6 +146,11 @@ class MangaShortcutManager(
         }
     }
 
+    private fun Bitmap.toShortcutIcon(): Icon {
+        val square = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) toSquare() else null
+        return square?.let(Icon::createWithAdaptiveBitmap) ?: Icon.createWithBitmap(this)
+    }
+
     private fun Bitmap.toSquare(): Bitmap? {
         val side = min(width, height)
 
@@ -171,6 +158,12 @@ class MangaShortcutManager(
         // Slight offset for the y, since a lil bit under the top is usually the focus of covers
         val yOffset = ((height - side) / 2 * 0.25).toInt()
 
-        return Bitmap.createBitmap(this, xOffset, yOffset, side, side)
+        return try {
+            Bitmap.createBitmap(this, xOffset, yOffset, side, side)
+        } catch (e: IllegalArgumentException) {
+            // Some devices decode covers without a color space, which createBitmap rejects
+            Logger.e(e) { "Failed to crop the shortcut icon" }
+            null
+        }
     }
 }
