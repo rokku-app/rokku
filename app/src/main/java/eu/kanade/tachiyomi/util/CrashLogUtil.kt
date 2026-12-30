@@ -61,6 +61,8 @@ class CrashLogUtil(private val context: Context) {
             Runtime.getRuntime().exec("logcat $pidArg$filterSpec -d -f ${file.absolutePath}").waitFor()
             saveCopyToLogsDirectory(file)
 
+            // The notification is not shown when the app's notifications are turned off
+            withUIContext { context.toast(MR.strings.crash_log_saved) }
             showNotification(file.getUriCompat(context))
         } catch (e: IOException) {
             withUIContext { context.toast("Failed to get logs") }

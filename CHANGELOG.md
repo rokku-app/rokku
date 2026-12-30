@@ -39,6 +39,7 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 
 ### Fixes
 - Fixed the restore dialog showing a number instead of the name of a source that isn't installed
+- Fixed generating crash logs giving no feedback when the app's notifications are turned off
 - Fixed memory building up over a long session, which could end in an out of memory crash: the app now releases old screens when they are rebuilt, and stops following the download queue more than once when you go back to a screen
 - Fixed a crash when opening a chapter whose saved reading position was invalid
 - Fixed the reader going back to the page the chapter was opened at when rotating the device in incognito mode
