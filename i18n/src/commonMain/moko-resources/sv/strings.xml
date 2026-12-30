@@ -1301,4 +1301,6 @@
     <string name="show_chapter_thumbnails">Visa kapitel tumnaglar</string>
     <string name="chapter_volume_">Volym %1$s</string>
     <string name="chapter_unlocks_">Låser upp %1$s</string>
+    <string name="onboarding_guides_new_user">Ny till %1$s? Vi rekommenderar att du läser introduktionsguiden.</string>
+    <string name="onboarding_guides_returning_user">Installera om %1$s eller flytta från en annan app?</string>
 </resources>
