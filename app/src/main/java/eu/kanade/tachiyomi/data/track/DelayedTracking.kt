@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.data.track
 
 import co.touchlab.kermit.Logger
-import eu.kanade.tachiyomi.util.chapter.stampReadingDates
+import eu.kanade.tachiyomi.util.chapter.sendChapterRead
 import kotlinx.coroutines.CancellationException
 import yokai.domain.track.interactor.GetTrack
 import yokai.domain.track.interactor.InsertTrack
@@ -55,10 +55,7 @@ internal suspend fun sendDelayedTracking(
     val track = getTrack.awaitAllByMangaId(item.mangaId).find { it.sync_id == item.trackerId } ?: return true
     if (item.chapterNumber <= track.last_chapter_read) return true
     return try {
-        track.last_chapter_read = item.chapterNumber
-        stampReadingDates(track)
-        service.update(track, true)
-        insertTrack.await(track)
+        sendChapterRead(service, track, item.chapterNumber, insertTrack)
         true
     } catch (e: CancellationException) {
         throw e

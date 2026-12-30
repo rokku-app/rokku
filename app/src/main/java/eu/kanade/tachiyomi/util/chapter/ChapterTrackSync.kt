@@ -54,7 +54,7 @@ suspend fun syncChaptersWithTrackServiceTwoWay(
     val localLastRead = sortedChapters.takeWhile { it.read }.lastOrNull()?.chapter_number ?: 0F
 
     // update remote
-    remoteTrack.last_chapter_read = localLastRead
+    remoteTrack.last_chapter_read = maxOf(remoteTrack.last_chapter_read, localLastRead)
 
     try {
         service.update(remoteTrack)
@@ -114,10 +114,7 @@ suspend fun updateTrackChapterRead(
                 delayTrackingUpdate(preferences, mangaId, newChapterRead, track)
             } else if (preferences.context.isOnline()) {
                 try {
-                    track.last_chapter_read = newChapterRead
-                    stampReadingDates(track)
-                    service.update(track, true)
-                    insertTrack.await(track)
+                    sendChapterRead(service, track, newChapterRead, insertTrack)
                 } catch (e: Exception) {
                     Logger.e(e) { "Unable to update tracker [tracker id ${track.sync_id}]" }
                     failures.add(service to e.localizedMessage)
@@ -129,6 +126,25 @@ suspend fun updateTrackChapterRead(
         }
     }
     failures
+}
+
+/**
+ * Sends [chapterNumber] on top of what the tracker has now, so progress, status and score changed
+ * elsewhere aren't overwritten by the saved copy.
+ */
+internal suspend fun sendChapterRead(
+    service: TrackService,
+    track: Track,
+    chapterNumber: Float,
+    insertTrack: InsertTrack,
+) {
+    val remoteTrack = service.refresh(track)
+    if (chapterNumber > remoteTrack.last_chapter_read) {
+        remoteTrack.last_chapter_read = chapterNumber
+        stampReadingDates(remoteTrack)
+        service.update(remoteTrack, true)
+    }
+    insertTrack.await(remoteTrack)
 }
 
 // Reaching the last page again before the tracker answered would otherwise send the same update

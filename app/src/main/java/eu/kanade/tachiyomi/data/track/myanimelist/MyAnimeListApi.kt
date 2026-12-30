@@ -158,7 +158,12 @@ class MyAnimeListApi(private val client: OkHttpClient, interceptor: MyAnimeListI
                 .parseAs<MALListItem>()
                 .let { item ->
                     track.total_chapters = item.numChapters
-                    item.myListStatus?.let { parseMangaItem(it, track) }
+                    item.myListStatus?.let {
+                        // MyAnimeList leaves out a date that isn't set, and these were asked for
+                        track.started_reading_date = 0L
+                        track.finished_reading_date = 0L
+                        parseMangaItem(it, track)
+                    }
                 }
         }
     }

@@ -76,6 +76,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed adding or editing an extension repo failing with "invalid URL" when the keyboard capitalized the start of the address
 - Fixed reading progress never reaching the tracker when the first attempt after going back online failed, or when an entry waiting to be sent had been removed from the app
 - Fixed rereading an earlier chapter while offline lowering the progress waiting to be sent to the tracker
+- Fixed reading a chapter overwriting progress, status and score changed on the tracker's site or on another device, including lowering the progress read there
+- Fixed a start or finish date removed on MyAnimeList staying in the app and being sent back
+- Fixed refreshing a Bangumi entry losing its status
 - Fixed "Add to app" buttons on extension store websites (such as Keiyoushi's) only opening the app, without adding the store, when the same link had been opened before
 - Fixed reading time not being counted when moving from one chapter to the next in the reader
 - Fixed the long strip reader piling up download progress updates for pages that were loaded more than once, which wasted battery and memory in long chapters

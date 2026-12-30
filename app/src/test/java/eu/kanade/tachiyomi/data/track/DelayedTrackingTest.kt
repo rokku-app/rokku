@@ -18,7 +18,9 @@ import java.io.IOException
 
 class DelayedTrackingTest {
 
-    private val service = mockk<TrackService>()
+    private val service = mockk<TrackService> {
+        coEvery { refresh(any()) } answers { firstArg() }
+    }
     private val trackManager = mockk<TrackManager> {
         every { getService(any()) } returns null
         every { getService(2) } returns service
@@ -78,6 +80,24 @@ class DelayedTrackingTest {
     fun `progress already on the tracker is not lowered`() = runTest {
         assertTrue(send(3f))
         coVerify(exactly = 0) { service.update(any(), any()) }
+    }
+
+    @Test
+    fun `progress further ahead on the site is kept`() = runTest {
+        coEvery { service.refresh(any()) } answers { firstArg<Track>().apply { last_chapter_read = 20f } }
+
+        assertTrue(send(7f))
+        coVerify(exactly = 0) { service.update(any(), any()) }
+        coVerify { insertTrack.await(match<Track> { it.last_chapter_read == 20f }) }
+    }
+
+    @Test
+    fun `progress is sent over what was changed on the site`() = runTest {
+        coEvery { service.refresh(any()) } answers { firstArg<Track>().apply { score = 8f } }
+        coEvery { service.update(any(), any()) } answers { firstArg() }
+
+        assertTrue(send(7f))
+        coVerify { service.update(match { it.last_chapter_read == 7f && it.score == 8f }, true) }
     }
 
     @Test

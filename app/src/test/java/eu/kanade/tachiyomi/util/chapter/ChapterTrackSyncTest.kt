@@ -1,6 +1,13 @@
 package eu.kanade.tachiyomi.util.chapter
 
+import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.database.models.TrackImpl
+import eu.kanade.tachiyomi.data.track.EnhancedTrackService
+import eu.kanade.tachiyomi.data.track.TrackService
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -71,5 +78,21 @@ class ChapterTrackSyncTest {
         stampReadingDates(track)
 
         assertEquals(456L, track.finished_reading_date)
+    }
+
+    @Test
+    fun `two way sync does not lower the progress on the tracker`() = runTest {
+        val service = mockk<TrackService>(moreInterfaces = arrayOf(EnhancedTrackService::class))
+        coEvery { service.update(any(), any()) } answers { firstArg() }
+
+        syncChaptersWithTrackServiceTwoWay(
+            emptyList(),
+            track(lastChapterRead = 10f),
+            service,
+            mockk(relaxed = true),
+            mockk(relaxed = true),
+        )
+
+        coVerify { service.update(match<Track> { it.last_chapter_read == 10f }, false) }
     }
 }
