@@ -51,6 +51,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed memory building up over a long session, which could end in an out of memory crash: the app now releases old screens when they are rebuilt, and stops following the download queue more than once when you go back to a screen
 - Fixed a crash when opening a chapter whose saved reading position was invalid
 - Fixed a chapter being marked as read, and sent to trackers, when its last page had not loaded
+- Fixed deleting the last downloaded chapter of an entry also deleting the chapters still being downloaded
+- Fixed new downloads not starting while a failed one was still in the queue
+- Fixed deleting or cleaning up downloads also removing those of another entry with the same title from the same source
 - Fixed the reader going back to the page the chapter was opened at when rotating the device in incognito mode
 - Fixed the reader going back a page after rotating to double pages and back
 - Fixed shifted double pages being forgotten after rotating the device with the automatic page layout

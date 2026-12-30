@@ -313,7 +313,9 @@ object SettingsAdvancedScreen : ComposableSettings() {
                 val sourceManga = mangaList.filter { it.source == source.id }
 
                 for (mangaFolder in downloadManager.getMangaFolders(source)) {
-                    val manga = sourceManga.find { downloadProvider.getMangaDirName(it) == mangaFolder.name }
+                    // Titles with the same name share the folder
+                    val sameFolder = sourceManga.filter { downloadProvider.getMangaDirName(it) == mangaFolder.name }
+                    val manga = sameFolder.find { it.favorite } ?: sameFolder.firstOrNull()
                     if (manga == null) {
                         // download is orphaned and not even in the db delete it if remove non favorited is enabled
                         if (removeNonFavorite) {
@@ -322,7 +324,7 @@ object SettingsAdvancedScreen : ComposableSettings() {
                         }
                         continue
                     }
-                    val chapterList = getChapter.awaitAll(manga, false)
+                    val chapterList = sameFolder.flatMap { getChapter.awaitAll(it, false) }
                     foldersCleared +=
                         downloadManager.cleanupChapters(chapterList, manga, source, removeRead, removeNonFavorite)
                 }

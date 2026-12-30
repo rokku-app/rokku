@@ -272,6 +272,25 @@ class DownloadProvider(private val context: Context) {
 
 class InvalidDownloadLocationException(message: String) : Exception(message)
 
+/** The chapter directory name behind a finished or unfinished download */
+internal val UniFile.chapterDirName: String?
+    get() = name?.removeSuffix(Downloader.TMP_DIR_SUFFIX)?.removeSuffix(".cbz")
+
+/**
+ * Deletes the downloads in this directory that are in [names], unless also in [keep].
+ *
+ * @return the chapter directory names of what was deleted.
+ */
+internal fun UniFile.deleteChapterDirs(names: Set<String>, keep: Set<String>): List<String> =
+    listFiles().orEmpty().mapNotNull { file ->
+        val name = file.chapterDirName ?: return@mapNotNull null
+        name.takeIf { it in names && it !in keep && file.delete() }
+    }
+
+internal fun UniFile.deleteIfEmpty() {
+    if (listFiles()?.isEmpty() == true) delete()
+}
+
 /**
  * Moves the chapters of this directory to [target], leaving behind the ones it already has. A chapter is only deleted
  * here after all of it was copied.

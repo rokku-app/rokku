@@ -23,7 +23,9 @@ import kotlinx.coroutines.flow.onStart
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import yokai.domain.chapter.interactor.GetChapter
 import yokai.domain.download.DownloadPreferences
+import yokai.domain.manga.interactor.GetManga
 import yokai.i18n.MR
 import yokai.util.lang.getString
 
@@ -44,6 +46,10 @@ class DownloadManager(
     private val preferences by injectLazy<PreferencesHelper>()
 
     private val downloadPreferences by injectLazy<DownloadPreferences>()
+
+    private val getManga by injectLazy<GetManga>()
+
+    private val getChapter by injectLazy<GetChapter>()
 
     /**
      * Downloader whose only task is to download chapters.
@@ -248,9 +254,8 @@ class DownloadManager(
             chapterDirs.forEach { it.delete() }
             cache.removeChapters(filteredChapters, manga)
 
-            if (cache.getDownloadCount(manga, true) == 0) { // Delete manga directory if empty
-                chapterDirs.firstOrNull()?.parentFile?.delete()
-            }
+            // Unfinished downloads of other chapters live in the same folder, so only an empty one can go
+            provider.findMangaDir(manga, source)?.deleteIfEmpty()
         }
     }
 
@@ -309,10 +314,13 @@ class DownloadManager(
 
         if (removeRead) {
             val readChapters = allChapters.filter { it.read }
+            // Titles with the same name share the folder, and may still have to read what this one already did
+            val unreadElsewhere = dirNamesOf(allChapters.filter { !it.read && it.manga_id != manga.id })
             val readChapterDirs = provider.findChapterDirs(readChapters, manga, source)
+                .filter { it.chapterDirName !in unreadElsewhere }
             readChapterDirs.forEach { it.delete() }
             cleaned += readChapterDirs.size
-            cache.removeChapters(readChapters, manga)
+            cache.removeChapterFolders(readChapterDirs.mapNotNull { it.chapterDirName }, manga)
         }
 
         if (cache.getDownloadCount(manga) == 0) {
@@ -339,6 +347,11 @@ class DownloadManager(
             if (removeQueued) {
                 downloader.removeFromQueue(manga)
             }
+            val others = titlesInSameFolder(manga)
+            if (others.isNotEmpty()) {
+                deleteOwnChapters(manga, others, source)
+                return@launchIO
+            }
             provider.findMangaDir(manga, source)?.delete()
             cache.removeManga(manga)
 
@@ -350,6 +363,28 @@ class DownloadManager(
             }
         }
     }
+
+    /** The folder only has the name of the title, and a source may have two with the same one */
+    private suspend fun titlesInSameFolder(manga: Manga): List<Manga> {
+        val dirName = provider.getMangaDirName(manga)
+        return getManga.awaitFavorites().filter {
+            it.id != manga.id && it.source == manga.source &&
+                provider.getMangaDirName(it).equals(dirName, ignoreCase = true)
+        }
+    }
+
+    private suspend fun deleteOwnChapters(manga: Manga, others: List<Manga>, source: Source) {
+        val mangaDir = provider.findMangaDir(manga, source) ?: return
+        val deleted = mangaDir.deleteChapterDirs(
+            names = dirNamesOf(getChapter.awaitAllUnfiltered(manga.id ?: return)),
+            keep = dirNamesOf(others.flatMap { getChapter.awaitAllUnfiltered(it.id!!) }),
+        )
+        cache.removeChapterFolders(deleted, manga)
+        mangaDir.deleteIfEmpty()
+    }
+
+    private fun dirNamesOf(chapters: List<Chapter>): Set<String> =
+        chapters.flatMapTo(HashSet()) { provider.getValidChapterDirNames(it) }
 
     /**
      * Adds a list of chapters to be deleted later.

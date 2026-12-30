@@ -153,30 +153,11 @@ class DownloadCache(
      *
      * @param manga the manga to check.
      */
-    fun getDownloadCount(manga: Manga, forceCheckFolder: Boolean = false): Int {
+    fun getDownloadCount(manga: Manga): Int {
         renewCache()
 
-        val sourceDir = rootDownloadsDir.sourceDirs[manga.source]
-        if (forceCheckFolder) {
-            val source = sourceManager.get(manga.source) ?: return 0
-            val mangaDir = provider.findMangaDir(manga, source)
-
-            if (mangaDir != null) {
-                val listFiles = mangaDir.listFiles { _, filename -> !filename.endsWith(Downloader.TMP_DIR_SUFFIX) }
-                if (!listFiles.isNullOrEmpty()) {
-                    return listFiles.size
-                }
-            }
-            return 0
-        } else {
-            if (sourceDir != null) {
-                val mangaDir = sourceDir.mangaDirs[provider.getMangaDirName(manga)]
-                if (mangaDir != null) {
-                    return mangaDir.chapterDirs.size
-                }
-            }
-            return 0
-        }
+        val mangaDir = rootDownloadsDir.sourceDirs[manga.source]?.mangaDirs?.get(provider.getMangaDirName(manga))
+        return mangaDir?.chapterDirs?.size ?: 0
     }
 
     fun forceRenewCache() {
