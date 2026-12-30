@@ -252,8 +252,8 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
         setOf(MANGA_HAS_UNREAD, MANGA_NON_COMPLETED, MANGA_NON_READ, MANGA_CANCELLED),
     )
 
-    fun libraryUpdateCategories() = preferenceStore.getStringSet("library_update_categories", emptySet())
-    fun libraryUpdateCategoriesExclude() = preferenceStore.getStringSet("library_update_categories_exclude", emptySet())
+    fun libraryUpdateCategories() = preferenceStore.getStringSet(Keys.libraryUpdateCategories, emptySet())
+    fun libraryUpdateCategoriesExclude() = preferenceStore.getStringSet(Keys.libraryUpdateCategoriesExclude, emptySet())
 
     fun libraryLayout() = preferenceStore.getInt(Keys.libraryLayout, LibraryItem.LAYOUT_COMFORTABLE_GRID)
 
@@ -329,7 +329,7 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
         Values.MigrationSourceOrder.Alphabetically.value,
     )
 
-    fun collapsedCategories() = preferenceStore.getStringSet("collapsed_categories", mutableSetOf())
+    fun collapsedCategories() = preferenceStore.getStringSet(Keys.collapsedCategories, mutableSetOf())
 
     fun collapsedDynamicCategories() = preferenceStore.getStringSet("collapsed_dynamic_categories", mutableSetOf())
 
@@ -347,8 +347,8 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
 
     fun downloadNewChapters() = preferenceStore.getBoolean(Keys.downloadNew, false)
 
-    fun downloadNewChaptersInCategories() = preferenceStore.getStringSet("download_new_categories", emptySet())
-    fun excludeCategoriesInDownloadNew() = preferenceStore.getStringSet("download_new_categories_exclude", emptySet())
+    fun downloadNewChaptersInCategories() = preferenceStore.getStringSet(Keys.downloadNewCategories, emptySet())
+    fun excludeCategoriesInDownloadNew() = preferenceStore.getStringSet(Keys.downloadNewCategoriesExclude, emptySet())
 
     fun autoDownloadWhileReading() = preferenceStore.getInt("auto_download_while_reading", 0)
 
@@ -421,7 +421,7 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
 
     fun removeBookmarkedChapters() = preferenceStore.getBoolean("pref_remove_bookmarked", false)
 
-    fun removeExcludeCategories() = preferenceStore.getStringSet("remove_exclude_categories", emptySet())
+    fun removeExcludeCategories() = preferenceStore.getStringSet(Keys.removeExcludeCategories, emptySet())
 
     fun showAllCategories() = preferenceStore.getBoolean("show_all_categories", true)
 

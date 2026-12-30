@@ -15,7 +15,8 @@ class CategoriesBackupCreator(
      * @return list of [BackupCategory] to be backed up
      */
     suspend operator fun invoke(): List<BackupCategory> {
+        // Entries refer to their categories by order, which two of them can share after a restore
         return getCategories.await()
-            .map { BackupCategory.copyFrom(it) }
+            .mapIndexed { index, category -> BackupCategory.copyFrom(category).also { it.order = index } }
     }
 }

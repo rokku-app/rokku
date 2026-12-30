@@ -177,6 +177,13 @@ object PreferenceKeys {
 
     const val defaultCategory = "default_category"
 
+    const val libraryUpdateCategories = "library_update_categories"
+    const val libraryUpdateCategoriesExclude = "library_update_categories_exclude"
+    const val downloadNewCategories = "download_new_categories"
+    const val downloadNewCategoriesExclude = "download_new_categories_exclude"
+    const val removeExcludeCategories = "remove_exclude_categories"
+    const val collapsedCategories = "collapsed_categories"
+
     const val skipRead = "skip_read"
 
     const val skipFiltered = "skip_filtered"

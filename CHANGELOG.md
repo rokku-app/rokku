@@ -41,6 +41,8 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Fixed sources staying blocked by Cloudflare after the site redirects to another address, or because an old Cloudflare cookie could not be cleared
 - Fixed a source that could stop loading for good when its extension made a second request while the first was still waiting
 - Fixed a crash when Android System WebView failed while Rokku was solving a Cloudflare check
+- Fixed restoring a backup applying category settings, such as library update or automatic download categories, to the wrong categories; backups made with older versions don't carry what is needed, so restoring them keeps these settings as they are on the device
+- Fixed saved source searches and private tracking entries being left out of backups
 - Fixed the restore dialog showing a number instead of the name of a source that isn't installed
 - Fixed generating crash logs giving no feedback when the app's notifications are turned off
 - Reduced the work done on the main thread when opening a manga, so a busy database is less likely to freeze the screen

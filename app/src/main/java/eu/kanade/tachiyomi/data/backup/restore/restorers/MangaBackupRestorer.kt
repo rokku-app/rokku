@@ -336,6 +336,8 @@ class MangaBackupRestorer(
                         dbTrack.library_id = track.library_id
                     }
                     dbTrack.last_chapter_read = max(dbTrack.last_chapter_read, track.last_chapter_read)
+                    // Restoring never makes a private entry public
+                    dbTrack.private = dbTrack.private || track.private
                     isInDatabase = true
                     trackToUpdate.add(dbTrack)
                     break

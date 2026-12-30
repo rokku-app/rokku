@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesBackupRestore
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionReposBackupRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaBackupRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceBackupRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.SavedSearchBackupRestorer
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -32,6 +33,7 @@ class BackupRestorer(
     private val preferenceBackupRestorer: PreferenceBackupRestorer = PreferenceBackupRestorer(context),
     private val extensionReposBackupRestorer: ExtensionReposBackupRestorer = ExtensionReposBackupRestorer(),
     private val backupDecoder: BackupDecoder = BackupDecoder(context),
+    private val savedSearchBackupRestorer: SavedSearchBackupRestorer = SavedSearchBackupRestorer(),
 ) {
     companion object {
         private const val RESTORE_CHUNK_SIZE = 100
@@ -81,7 +83,8 @@ class BackupRestorer(
 
             if (options.appPrefs) {
                 ensureActive()
-                preferenceBackupRestorer.restoreAppPreferences(backup.backupPreferences) {
+                val categoryIds = categoriesBackupRestorer.idsByBackupId(backup.backupCategories)
+                preferenceBackupRestorer.restoreAppPreferences(backup.backupPreferences, categoryIds) {
                     restoreProgress += 1
                     showRestoreProgress(restoreProgress, restoreAmount, context.getString(MR.strings.app_settings))
                 }
@@ -92,6 +95,7 @@ class BackupRestorer(
                     restoreProgress += 1
                     showRestoreProgress(restoreProgress, restoreAmount, context.getString(MR.strings.source_settings))
                 }
+                savedSearchBackupRestorer.restoreSavedSearches(backup.backupSavedSearches)
             }
             if (options.extensionRepos) {
                 ensureActive()

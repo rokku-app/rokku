@@ -22,14 +22,20 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.core.migration.migrations.convertLegacyNsfwPreference
 import yokai.domain.base.BasePreferences
+import yokai.domain.connections.service.ConnectionsPreferences
+import yokai.domain.recents.RecentsPreferences
 import yokai.domain.ui.settings.ReaderPreferences
 
 class PreferenceBackupRestorer(
     private val context: Context,
     private val preferenceStore: PreferenceStore = Injekt.get(),
 ) {
-    fun restoreAppPreferences(preferences: List<BackupPreference>, onComplete: () -> Unit) {
-        restorePreferences(preferences, preferenceStore)
+    fun restoreAppPreferences(
+        preferences: List<BackupPreference>,
+        categoryIds: Map<Int, Int>,
+        onComplete: () -> Unit,
+    ) {
+        restorePreferences(preferences, preferenceStore, categoryIds)
         convertLegacyNsfwPreference(preferenceStore)
 
         ExtensionUpdateJob.setupTask(context)
@@ -49,6 +55,7 @@ class PreferenceBackupRestorer(
     private fun restorePreferences(
         toRestore: List<BackupPreference>,
         preferenceStore: PreferenceStore,
+        categoryIds: Map<Int, Int>? = null,
     ) {
         val prefs = preferenceStore.getAll()
         toRestore.forEach { (key, value) ->
@@ -85,7 +92,12 @@ class PreferenceBackupRestorer(
             when (value) {
                 is IntPreferenceValue -> {
                     if (prefs[key] is Int?) {
-                        preferenceStore.getInt(key).set(value.value)
+                        val restored = if (categoryIds != null && key == PreferenceKeys.defaultCategory) {
+                            categoryIds.localCategoryId(value.value)
+                        } else {
+                            value.value
+                        }
+                        restored?.let { preferenceStore.getInt(key).set(it) }
                     }
                 }
 
@@ -115,10 +127,35 @@ class PreferenceBackupRestorer(
 
                 is StringSetPreferenceValue -> {
                     if (prefs[key] is Set<*>?) {
-                        preferenceStore.getStringSet(key).set(value.value)
+                        val restored = if (categoryIds != null && key in categorySetKeys) {
+                            categoryIds.localCategoryIds(value.value)
+                        } else {
+                            value.value
+                        }
+                        restored?.let { preferenceStore.getStringSet(key).set(it) }
                     }
                 }
             }
         }
     }
+}
+
+private val categorySetKeys = setOf(
+    PreferenceKeys.libraryUpdateCategories,
+    PreferenceKeys.libraryUpdateCategoriesExclude,
+    PreferenceKeys.downloadNewCategories,
+    PreferenceKeys.downloadNewCategoriesExclude,
+    PreferenceKeys.removeExcludeCategories,
+    PreferenceKeys.collapsedCategories,
+    RecentsPreferences.FILTER_UPDATES_CATEGORIES,
+    ConnectionsPreferences.DISCORD_INCOGNITO_CATEGORIES,
+)
+
+// Zero and below are the default category and the other fixed choices, the same everywhere
+internal fun Map<Int, Int>.localCategoryId(id: Int): Int? = if (id <= 0) id else get(id)
+
+/** Returns null when none of the categories is known here, to keep what is already set. */
+internal fun Map<Int, Int>.localCategoryIds(ids: Set<String>): Set<String>? {
+    val local = ids.mapNotNull { id -> id.toIntOrNull()?.let(::localCategoryId)?.toString() }.toSet()
+    return local.takeIf { it.isNotEmpty() || ids.isEmpty() }
 }

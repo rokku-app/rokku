@@ -17,5 +17,9 @@ class RecentsPreferences(private val preferenceStore: PreferenceStore) {
         preferenceStore.getBoolean(PreferenceKeys.showTitleFirstInRecents, false)
 
     fun filterUpdatesCategories() =
-        preferenceStore.getStringSet("filter_updates_categories", emptySet())
+        preferenceStore.getStringSet(FILTER_UPDATES_CATEGORIES, emptySet())
+
+    companion object {
+        const val FILTER_UPDATES_CATEGORIES = "filter_updates_categories"
+    }
 }

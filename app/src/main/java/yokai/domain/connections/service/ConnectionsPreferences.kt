@@ -30,7 +30,7 @@ class ConnectionsPreferences(
 
     fun discordRPCIncognito() = preferenceStore.getBoolean("pref_discord_rpc_incognito", false)
 
-    fun discordRPCIncognitoCategories() = preferenceStore.getStringSet("discord_rpc_incognito_categories", emptySet())
+    fun discordRPCIncognitoCategories() = preferenceStore.getStringSet(DISCORD_INCOGNITO_CATEGORIES, emptySet())
 
     fun useChapterTitles() = preferenceStore.getBoolean("pref_discord_rpc_use_chapter_titles", true)
 
@@ -54,6 +54,7 @@ class ConnectionsPreferences(
     fun discordAccounts() = preferenceStore.getString(Preference.privateKey("discord_accounts"), "")
 
     companion object {
+        const val DISCORD_INCOGNITO_CATEGORIES = "discord_rpc_incognito_categories"
 
         fun connectionsUsername(syncId: Long) = Preference.privateKey("pref_connections_username_$syncId")
 

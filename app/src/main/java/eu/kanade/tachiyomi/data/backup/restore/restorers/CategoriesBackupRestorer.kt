@@ -10,6 +10,18 @@ class CategoriesBackupRestorer(
     private val getCategories: GetCategories = Injekt.get(),
     private val handler: DatabaseHandler = Injekt.get(),
 ) {
+    /**
+     * The local id of each category, by the one it had where the backup was made. Backups from older versions don't
+     * have ids.
+     */
+    suspend fun idsByBackupId(backupCategories: List<BackupCategory>): Map<Int, Int> {
+        val idsByName = getCategories.await().distinctBy { it.name }.associate { it.name to it.id }
+        return backupCategories
+            .filter { it.id != 0L }
+            .mapNotNull { category -> idsByName[category.name]?.let { category.id.toInt() to it } }
+            .toMap()
+    }
+
     suspend fun restoreCategories(backupCategories: List<BackupCategory>, onComplete: () -> Unit) {
         // Get categories from file and from db
         handler.await(true) {
