@@ -29,6 +29,7 @@ import eu.kanade.tachiyomi.ui.source.filter.TextItem
 import eu.kanade.tachiyomi.ui.source.filter.TextSectionItem
 import eu.kanade.tachiyomi.ui.source.filter.TriStateItem
 import eu.kanade.tachiyomi.ui.source.filter.TriStateSectionItem
+import eu.kanade.tachiyomi.util.manga.titleOrNull
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellableIO
 import eu.kanade.tachiyomi.util.system.withUIContext
@@ -254,7 +255,7 @@ open class BrowseSourcePresenter(
             pager.asFlow()
                 .map { (first, second) ->
                     first to second
-                        .map { networkToLocalManga(it, sourceId) }
+                        .mapNotNull { networkToLocalManga(it, sourceId) }
                         .filter { !preferences.hideInLibraryItems().get() || !it.favorite }
                 }
                 .onEach { initializeMangas(it.second) }
@@ -317,25 +318,29 @@ open class BrowseSourcePresenter(
      * @param sManga the manga from the source.
      * @return a manga from the database.
      */
-    private suspend fun networkToLocalManga(sManga: SManga, sourceId: Long): Manga {
+    private suspend fun networkToLocalManga(sManga: SManga, sourceId: Long): Manga? {
         var localManga = getManga.awaitByUrlAndSource(sManga.url, sourceId)
+        val title = sManga.titleOrNull
         if (localManga == null) {
-            val newManga = Manga.create(sManga.url, sManga.title, sourceId)
+            if (title == null) return null
+            val newManga = Manga.create(sManga.url, title, sourceId)
             newManga.copyFrom(sManga)
             newManga.id = insertManga.await(newManga)
             localManga = newManga
+        } else if (title == null) {
+            return localManga
         } else if (localManga.title.isBlank()) {
-            localManga.title = sManga.title
+            localManga.title = title
             updateManga.await(
                 MangaUpdate(
                     id = localManga.id!!,
-                    title = sManga.title,
+                    title = title,
                 ),
             )
         } else if (!localManga.favorite) {
             // if the manga isn't a favorite, set its display title from source
             // if it later becomes a favorite, updated title will go to db
-            localManga.title = sManga.title
+            localManga.title = title
         }
         return localManga
     }

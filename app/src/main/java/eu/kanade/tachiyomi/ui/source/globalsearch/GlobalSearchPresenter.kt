@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.UriType
 import eu.kanade.tachiyomi.ui.base.presenter.BaseCoroutinePresenter
+import eu.kanade.tachiyomi.util.manga.titleOrNull
 import eu.kanade.tachiyomi.util.system.launchIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -444,25 +445,17 @@ open class GlobalSearchPresenter(
      */
     protected open suspend fun networkToLocalManga(sManga: SManga, sourceId: Long): Manga? {
         var localManga = getManga.awaitByUrlAndSource(sManga.url, sourceId)
+        val title = sManga.titleOrNull
         if (localManga == null) {
-            val newManga =
-                try {
-                    Manga.create(sManga.url, sManga.title, sourceId)
-                } catch (_: UninitializedPropertyAccessException) {
-                    return null
-                }
+            if (title == null) return null
+            val newManga = Manga.create(sManga.url, title, sourceId)
             newManga.copyFrom(sManga)
             newManga.id = insertManga.await(newManga)
             localManga = newManga
         } else if (!localManga.favorite) {
             // if the manga isn't a favorite, set its display title from source
             // if it later becomes a favorite, updated title will go to db
-            localManga.title =
-                try {
-                    sManga.title
-                } catch (_: UninitializedPropertyAccessException) {
-                    return localManga
-                }
+            localManga.title = title ?: return localManga
         }
         return localManga
     }
