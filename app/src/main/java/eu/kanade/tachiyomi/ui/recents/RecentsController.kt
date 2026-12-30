@@ -566,15 +566,15 @@ class RecentsController(bundle: Bundle? = null) :
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isBindingInitialized) {
-            binding.downloadBottomSheet.root.onDestroy()
-        }
         snack?.dismiss()
         snack = null
     }
 
     override fun onDestroyView(view: View) {
         super.onDestroyView(view)
+        if (isBindingInitialized) {
+            binding.downloadBottomSheet.root.onDestroy()
+        }
         displaySheet?.dismiss()
         displaySheet = null
     }

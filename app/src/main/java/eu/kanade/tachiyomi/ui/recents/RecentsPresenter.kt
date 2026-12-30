@@ -107,23 +107,6 @@ class RecentsPresenter(
 
     override fun onCreate() {
         super.onCreate()
-        presenterScope.launchUI {
-            downloadManager.statusFlow().collect(::onStatusChange)
-        }
-        presenterScope.launchUI {
-            downloadManager.progressFlow().collect(::onProgressUpdate)
-        }
-        presenterScope.launchIO {
-            downloadManager.queueState.collectLatest {
-                if (recentItems.isNotEmpty()) setDownloadedChapters(recentItems, it)
-                withUIContext {
-                    if (recentItems.isNotEmpty()) view?.showLists(recentItems, true)
-                    view?.updateDownloadStatus(!downloadManager.isPaused())
-                }
-            }
-        }
-        downloadManager.isDownloaderRunning.onEach(::downloadStatusChanged).launchIn(presenterScope)
-        LibraryUpdateJob.updateFlow.debounce(300).onEach(::onUpdateManga).launchIn(presenterScope)
         if (lastRecents != null) {
             if (recentItems.isEmpty()) {
                 recentItems = lastRecents ?: emptyList()
@@ -131,19 +114,38 @@ class RecentsPresenter(
             lastRecents = null
         }
         getRecents()
-        listOf(
-            preferences.groupChaptersHistory(),
-            recentsPreferences.showReadInAllRecents(),
-            preferences.sortFetchedTime(),
-            recentsPreferences.filterUpdatesCategories(),
-        ).forEach {
-            it.changes()
-                .drop(1)
-                .onEach {
-                    resetOffsets()
-                    getRecents()
+        resubscribe {
+            launchUI {
+                downloadManager.statusFlow().collect(::onStatusChange)
+            }
+            launchUI {
+                downloadManager.progressFlow().collect(::onProgressUpdate)
+            }
+            launchIO {
+                downloadManager.queueState.collectLatest {
+                    if (recentItems.isNotEmpty()) setDownloadedChapters(recentItems, it)
+                    withUIContext {
+                        if (recentItems.isNotEmpty()) view?.showLists(recentItems, true)
+                        view?.updateDownloadStatus(!downloadManager.isPaused())
+                    }
                 }
-                .launchIn(presenterScope)
+            }
+            downloadManager.isDownloaderRunning.onEach(::downloadStatusChanged).launchIn(this)
+            LibraryUpdateJob.updateFlow.debounce(300).onEach(::onUpdateManga).launchIn(this)
+            listOf(
+                preferences.groupChaptersHistory(),
+                recentsPreferences.showReadInAllRecents(),
+                preferences.sortFetchedTime(),
+                recentsPreferences.filterUpdatesCategories(),
+            ).forEach {
+                it.changes()
+                    .drop(1)
+                    .onEach {
+                        resetOffsets()
+                        getRecents()
+                    }
+                    .launchIn(this)
+            }
         }
     }
 

@@ -235,24 +235,26 @@ class MangaDetailsPresenter(
         runBlocking { getManga.loadDetails(manga) }
         syncData()
 
-        presenterScope.launchUI {
-            downloadManager.statusFlow()
-                .filter { it.manga.id == mangaId }
-                .catch { error -> Logger.e(error) }
-                .collect(::onStatusChange)
-        }
-        presenterScope.launchUI {
-            downloadManager.progressFlow()
-                .filter { it.manga.id == mangaId }
-                .catch { error -> Logger.e(error) }
-                .collect(::onQueueUpdate)
-        }
-        presenterScope.launchIO {
-            downloadManager.queueState
-                .collectLatest(::onQueueUpdate)
-        }
-        presenterScope.launchIO {
-            getCategories.subscribe().collectLatest { allCategories = it }
+        resubscribe {
+            launchUI {
+                downloadManager.statusFlow()
+                    .filter { it.manga.id == mangaId }
+                    .catch { error -> Logger.e(error) }
+                    .collect(::onStatusChange)
+            }
+            launchUI {
+                downloadManager.progressFlow()
+                    .filter { it.manga.id == mangaId }
+                    .catch { error -> Logger.e(error) }
+                    .collect(::onQueueUpdate)
+            }
+            launchIO {
+                downloadManager.queueState
+                    .collectLatest(::onQueueUpdate)
+            }
+            launchIO {
+                getCategories.subscribe().collectLatest { allCategories = it }
+            }
         }
 
         runBlocking {

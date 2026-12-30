@@ -119,8 +119,6 @@ class LibraryPresenter(
     private val forceUpdateEvent: Channel<Unit> = Channel(Channel.UNLIMITED)
 
     private val context = preferences.context
-    private val viewContext
-        get() = view?.view?.context
 
     private val loggedServices by lazy { trackManager.services.filter { it.isLogged } }
 
@@ -316,7 +314,7 @@ class LibraryPresenter(
             LibraryPlaceholderItem.blank(
                 id,
                 LibraryHeaderItem({ actualCategories.getOrDefault(id) }, id),
-                viewContext,
+                context,
             ),
         )
     }
@@ -438,7 +436,7 @@ class LibraryPresenter(
                         LibraryPlaceholderItem.blank(
                             catId,
                             LibraryHeaderItem({ this@LibraryPresenter.categories.getOrDefault(catId) }, catId),
-                            viewContext,
+                            context,
                             realCount[catId] ?: 0,
                         ),
                     )
@@ -950,14 +948,14 @@ class LibraryPresenter(
             libraryManga
                 .asSequence()
                 .distinctBy { it.manga.id }
-                .map { LibraryMangaItem(it, catItemAll, viewContext) }
+                .map { LibraryMangaItem(it, catItemAll, context) }
                 .groupBy { categoryAll }
         } else {
             val rt = libraryManga
                 .asSequence()
                 .mapNotNull {
                     val headerItem = headerItems[it.category] ?: return@mapNotNull null
-                    LibraryMangaItem(it, headerItem, viewContext)
+                    LibraryMangaItem(it, headerItem, context)
                 }
                 .groupBy { it.header.catId }
 
@@ -982,7 +980,7 @@ class LibraryPresenter(
                             LibraryPlaceholderItem.hidden(
                                 catId,
                                 headerItem,
-                                viewContext,
+                                context,
                                 mergedTitle,
                                 values,
                             ),
@@ -995,7 +993,7 @@ class LibraryPresenter(
                             LibraryPlaceholderItem.blank(
                                 catId,
                                 headerItem,
-                                viewContext,
+                                context,
                             ),
                         )
                     }
@@ -1058,7 +1056,7 @@ class LibraryPresenter(
                         } ?: listOf(unknown)
                     }
                     tags.map {
-                        LibraryMangaItem(manga, makeOrGetHeader(it), viewContext)
+                        LibraryMangaItem(manga, makeOrGetHeader(it), context)
                     }
                 }
 
@@ -1077,7 +1075,7 @@ class LibraryPresenter(
                     } else {
                         view?.view?.context?.getString(MR.strings.not_tracked) ?: ""
                     }
-                    listOf(LibraryMangaItem(manga, makeOrGetHeader(status), viewContext))
+                    listOf(LibraryMangaItem(manga, makeOrGetHeader(status), context))
                 }
 
                 BY_SOURCE -> {
@@ -1086,14 +1084,14 @@ class LibraryPresenter(
                         LibraryMangaItem(
                             manga,
                             makeOrGetHeader("${source.name}$sourceSplitter${source.id}"),
-                            viewContext,
+                            context,
                         ),
                     )
                 }
 
                 BY_AUTHOR -> {
                     if (manga.manga.artist.isNullOrBlank() && manga.manga.author.isNullOrBlank()) {
-                        listOf(LibraryMangaItem(manga, makeOrGetHeader(unknown), viewContext))
+                        listOf(LibraryMangaItem(manga, makeOrGetHeader(unknown), context))
                     } else {
                         listOfNotNull(
                             manga.manga.author.takeUnless { it.isNullOrBlank() },
@@ -1104,7 +1102,7 @@ class LibraryPresenter(
                                 author.ifBlank { null }
                             }
                         }.flatten().distinct().map {
-                            LibraryMangaItem(manga, makeOrGetHeader(it, true), viewContext)
+                            LibraryMangaItem(manga, makeOrGetHeader(it, true), context)
                         }
                     }
                 }
@@ -1123,14 +1121,14 @@ class LibraryPresenter(
                                     },
                                 ) ?: unknown,
                             ),
-                            viewContext,
+                            context,
                         ),
                     )
                 }
 
                 // BY_STATUS
                 else -> listOf(
-                    LibraryMangaItem(manga, makeOrGetHeader(context.mapStatus(manga.manga.status)), viewContext),
+                    LibraryMangaItem(manga, makeOrGetHeader(context.mapStatus(manga.manga.status)), context),
                 )
             }
         }.flatten().groupBy { it.header.catId }
@@ -1182,7 +1180,7 @@ class LibraryPresenter(
                             LibraryPlaceholderItem.hidden(
                                 catId,
                                 headerItem,
-                                viewContext,
+                                context,
                                 mergedTitle,
                                 values,
                             ),

@@ -258,6 +258,10 @@ fun <T> Controller.liftAppbarWith(
     )
     addLifecycleListener(
         object : Controller.LifecycleListener() {
+            override fun preDestroyView(controller: Controller, view: View) {
+                removeLifecycleListener(this)
+            }
+
             override fun onChangeStart(
                 controller: Controller,
                 changeHandler: ControllerChangeHandler,
@@ -400,6 +404,10 @@ fun Controller.scrollViewWith(
     }
     addLifecycleListener(
         object : Controller.LifecycleListener() {
+            override fun preDestroyView(controller: Controller, view: View) {
+                removeLifecycleListener(this)
+            }
+
             override fun onChangeEnd(
                 controller: Controller,
                 changeHandler: ControllerChangeHandler,
