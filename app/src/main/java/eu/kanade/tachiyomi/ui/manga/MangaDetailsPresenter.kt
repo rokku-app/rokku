@@ -256,10 +256,6 @@ class MangaDetailsPresenter(
                 getCategories.subscribe().collectLatest { allCategories = it }
             }
         }
-
-        runBlocking {
-            tracks = getTrack.awaitAllByMangaId(mangaId)
-        }
     }
 
     /**
@@ -274,9 +270,9 @@ class MangaDetailsPresenter(
             .launchIn(presenterScope)
 
         val fetchMangaNeeded = !manga.initialized
-        val fetchChaptersNeeded = runBlocking { getChaptersNow() }.isEmpty()
-
         presenterScope.launch {
+            tracks = getTrack.awaitAllByMangaId(mangaId)
+            val fetchChaptersNeeded = getChaptersNow().isEmpty()
             isLoading = true
             withUIContext {
                 controller.updateHeader()
