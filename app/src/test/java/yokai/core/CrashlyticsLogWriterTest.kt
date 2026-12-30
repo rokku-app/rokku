@@ -317,6 +317,13 @@ class CrashlyticsLogWriterTest {
     }
 
     @Test
+    fun `unconfigured Drive extension and rejected request signing are ignored`() {
+        ignored(Exception("Add Google Drive folder links in the extension settings")) shouldBe true
+        ignored(IOException("Não foi possível assinar a requisição (HTTP 403)")) shouldBe true
+        ignored(IOException("Não foi possível assinar a requisição")) shouldBe false
+    }
+
+    @Test
     fun `extension, cronet and brotli failures seen in the December batch are ignored`() {
         ignored(Exception("Chapter list is incomplete")) shouldBe true
         ignored(IOException("No pages found, open the chapter in WebView")) shouldBe true
