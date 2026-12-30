@@ -38,6 +38,9 @@ The format is simplified version of [Keep a Changelog](https://keepachangelog.co
 - Crop borders now also works on AVIF and CMYK JPEG pages
 
 ### Fixes
+- Fixed sources staying blocked by Cloudflare after the site redirects to another address, or because an old Cloudflare cookie could not be cleared
+- Fixed a source that could stop loading for good when its extension made a second request while the first was still waiting
+- Fixed a crash when Android System WebView failed while Rokku was solving a Cloudflare check
 - Fixed the restore dialog showing a number instead of the name of a source that isn't installed
 - Fixed generating crash logs giving no feedback when the app's notifications are turned off
 - Reduced the work done on the main thread when opening a manga, so a busy database is less likely to freeze the screen

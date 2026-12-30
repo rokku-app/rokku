@@ -43,34 +43,59 @@ class CloudflareInterceptor(
         return response.header("cf-mitigated") == "challenge" && response.header("Server") in SERVER_CHECK
     }
 
-    override fun intercept(chain: Interceptor.Chain): Response {
+    override fun intercept(chain: Interceptor.Chain): Response = intercept(chain, isRetry = false)
+
+    private fun intercept(chain: Interceptor.Chain, isRetry: Boolean): Response {
         val request = chain.request()
         val lock = hostLocks.computeIfAbsent(request.url.host) { ReentrantReadWriteLock() }
 
-        val (response, clearance) = lock.read {
-            val response = chain.proceed(request)
-            if (!shouldIntercept(response)) return response
-            response to clearance(request.url)
-        }
+        // Only wait for a running solve, and send the request without the lock: an extension's interceptor can wait
+        // for its own request to the same host on another thread, which would never get the write lock otherwise
+        val clearanceBefore = lock.read { clearance(request.url) }
+        val response = chain.proceed(request)
+        if (!shouldIntercept(response)) return response
 
-        // write releases the read hold of a request made from within another to the same host, like an extension
-        // refreshing a token, which would otherwise wait on itself
+        // The request may have been redirected and challenged on another site, which is where it has to be solved
+        val challenged = response.request
+        val clearance = if (challenged.url.isSameSiteAs(request.url)) clearanceBefore else response.sentClearance()
+
+        var isClearedMeanwhile = false
         lock.write {
-            // Another request may have solved the challenge while this one waited
-            if (isCleared(request.url, clearance)) {
+            if (chain.call().isCanceled()) {
                 response.close()
+                throw IOException("Canceled")
+            }
+            // Another request may have solved the challenge since this one was sent
+            if (isCleared(challenged.url, clearance)) {
+                response.close()
+                isClearedMeanwhile = true
             } else {
                 if (!prepareWebView()) return response
-                solve(request, response, clearance)
+                solve(challenged, response, clearance)
             }
         }
+
+        // Solve the challenge after all if the new clearance doesn't work either
+        if (isClearedMeanwhile && !isRetry) return intercept(chain, isRetry = true)
 
         return chain.proceed(request)
     }
 
     override fun intercept(chain: Interceptor.Chain, request: Request, response: Response): Response {
-        solve(request, response, clearance(request.url))
+        solve(response.request, response, clearance(response.request.url))
         return chain.proceed(request)
+    }
+
+    private fun HttpUrl.isSameSiteAs(other: HttpUrl): Boolean {
+        return scheme == other.scheme && host == other.host && port == other.port
+    }
+
+    private fun Response.sentClearance(): String? {
+        return networkResponse?.request?.header("Cookie").orEmpty()
+            .split(";")
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("cf_clearance=") }
+            ?.substringAfter("=")
     }
 
     private fun clearance(url: HttpUrl): String? {
@@ -93,6 +118,8 @@ class CloudflareInterceptor(
         catch (e: CloudflareBypassException) {
             throw IOException(context.getString(MR.strings.failed_to_bypass_cloudflare), e)
         } catch (e: Exception) {
+            // Throwing it cleared the flag, which the owner of this thread may still check
+            if (e is InterruptedException) Thread.currentThread().interrupt()
             throw IOException(e)
         }
     }
@@ -120,7 +147,20 @@ class CloudflareInterceptor(
         }
         val headers = originalRequest.headers.toWebViewHeaders()
 
-        executor.execute {
+        var hasWebViewFailed = false
+
+        // Anything the WebView throws on the main thread, like while it is being updated, would kill the app
+        fun executeCatching(block: () -> Unit) = executor.execute {
+            try {
+                block()
+            } catch (e: Throwable) {
+                Logger.e(e) { "WebView failed during Cloudflare bypass: host=${originalRequest.url.host}" }
+                hasWebViewFailed = true
+                latch.countDown()
+            }
+        }
+
+        executeCatching {
             webview = createWebView(originalRequest)
 
             webview.webViewClient = object : WebViewClientCompat() {
@@ -169,18 +209,20 @@ class CloudflareInterceptor(
             webview.loadUrl(challengeUrl, headers)
         }
 
-        latch.awaitFor30Seconds()
-
-        executor.execute {
-            // Only destroy can be called on a WebView whose renderer is gone
-            if (!cloudflareBypassed && !isRenderProcessGone && webview?.isOutdated() == true) {
-                context.toast(MR.strings.please_update_webview, Toast.LENGTH_LONG)
+        try {
+            latch.awaitFor30Seconds()
+        } finally {
+            executeCatching {
+                // Only destroy can be called on a WebView whose renderer is gone, and after a failed setup, what threw
+                // there may throw here too
+                if (isRenderProcessGone || hasWebViewFailed) return@executeCatching
+                if (!cloudflareBypassed && webview?.isOutdated() == true) {
+                    context.toast(MR.strings.please_update_webview, Toast.LENGTH_LONG)
+                }
+                webview?.stopLoading()
             }
-
-            webview?.run {
-                if (!isRenderProcessGone) stopLoading()
-                destroy()
-            }
+            // Apart from the block above, so it runs even if that one throws
+            executeCatching { webview?.destroy() }
         }
 
         // Throw exception if we failed to bypass Cloudflare
