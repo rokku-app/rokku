@@ -1243,7 +1243,7 @@
     <string name="move_up">Flytta upp</string>
     <string name="move_down">Flytta ned</string>
     <string name="no_scanlator_group">Kapitel utan angiven grupp</string>
-    <string name="pref_high_quality_renderer">Använd renderare med hög kvalitet (experimentellt)</string>
+    <string name="pref_high_quality_renderer">Använd renderare med hög kvalitet</string>
     <string name="pref_high_quality_renderer_summary">Ritar sidor med WebGPU för skarpare skalning, sidvändningsanimationer och egna skuggprogram. Stäng av om sidorna inte visas</string>
     <string name="webgpu_unsupported">Den här enheten kan inte köra renderaren med hög kvalitet</string>
     <string name="webgpu_device_lost">Renderaren med hög kvalitet slutade fungera. Starta om appen för att använda den igen</string>
