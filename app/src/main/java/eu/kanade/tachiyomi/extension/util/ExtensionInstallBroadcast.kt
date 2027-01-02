@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.extension.util
 
 import android.app.Activity
-import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -21,7 +20,6 @@ import eu.kanade.tachiyomi.extension.util.ExtensionInstallBroadcast.Companion.PA
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallBroadcast.Companion.packageInstallStep
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.getParcelableCompat
-import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.toast
@@ -82,13 +80,10 @@ class ExtensionInstallBroadcast : BroadcastReceiver() {
             session.commit(statusReceiver)
             val extensionManager: ExtensionManager by injectLazy()
             extensionManager.setInstalling(downloadId, sessionId)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(downloadId)
-            }
             data.close()
         } catch (error: Exception) {
-            // Either install package can't be found (probably bots) or there's a security exception
-            // with the download manager. Nothing we can workaround.
+            // Either install package can't be found (probably bots) or there's a security exception.
+            // Nothing we can workaround.
             context.toast(error.message)
         }
     }
@@ -248,16 +243,13 @@ class ExtensionInstallActivity : Activity() {
             session.commit(statusReceiver)
             val extensionManager: ExtensionManager by injectLazy()
             extensionManager.setInstalling(downloadId, sessionId)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Binder call into the download provider, which can block long enough to cause an ANR
-                val downloadManager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                launchIO { runCatching { downloadManager.remove(downloadId) } }
-            }
             data.close()
         } catch (error: Exception) {
-            // Either install package can't be found (probably bots) or there's a security exception
-            // with the download manager. Nothing we can workaround.
+            // Either install package can't be found (probably bots) or there's a security exception.
+            // Nothing we can workaround.
             toast(error.message)
+            val extensionManager: ExtensionManager by injectLazy()
+            extensionManager.setInstallationResult(intent.getLongExtra(ExtensionInstaller.EXTRA_DOWNLOAD_ID, 0), false)
         }
         finish()
     }

@@ -1,20 +1,48 @@
 package eu.kanade.tachiyomi.extension.util
 
-import android.app.DownloadManager
+import eu.kanade.tachiyomi.network.HttpException
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 class ExtensionInstallerTest {
-    @Test
-    fun `completed download retains its local uri`() {
-        val uri = "file:///tmp/extension.apk"
+    @TempDir
+    lateinit var dir: File
 
-        assertEquals(uri, completedDownloadUri(DownloadManager.STATUS_SUCCESSFUL, uri))
+    private fun clientReturning(code: Int, body: String) = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(code)
+                .message("")
+                .body(body.toResponseBody())
+                .build()
+        }
+        .build()
+
+    @Test
+    fun `downloaded apk is written to the file`() = runBlocking {
+        val file = File(dir, "extension.apk")
+
+        clientReturning(200, "apk").downloadApk("https://example.com/extension.apk", file)
+
+        assertEquals("apk", file.readText())
     }
 
     @Test
-    fun `failed download does not return a local uri`() {
-        assertNull(completedDownloadUri(DownloadManager.STATUS_FAILED, "file:///tmp/extension.apk"))
+    fun `http error fails the download`() {
+        val file = File(dir, "extension.apk")
+
+        assertThrows(HttpException::class.java) {
+            runBlocking { clientReturning(404, "").downloadApk("https://example.com/extension.apk", file) }
+        }
     }
 }
